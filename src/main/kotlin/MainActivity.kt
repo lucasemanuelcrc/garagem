@@ -1,14 +1,11 @@
 package app.prumo.garagem
 
-import android.Manifest
 import android.content.Intent
-import android.graphics.Color.TRANSPARENT
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -66,6 +63,9 @@ sealed interface Aberta {
     data class Manutencao(val itemId: Long?) : Aberta
     data object Gasto : Aberta
     data object Km : Aberta
+    data object Ajustes : Aberta
+    data object Ajuda : Aberta
+    data class Apresentacao(val deAjustes: Boolean) : Aberta
 }
 
 /** A tela aberta em texto, para voltar a ela se o Android matar o app. */
@@ -74,6 +74,9 @@ fun Aberta.codigo() = when (this) {
     is Aberta.Manutencao -> "manutencao:${itemId ?: ""}"
     Aberta.Gasto -> "gasto"
     Aberta.Km -> IR_KM
+    Aberta.Ajustes -> "ajustes"
+    Aberta.Ajuda -> "ajuda"
+    is Aberta.Apresentacao -> "apresentacao:${if (deAjustes) "ajustes" else ""}"
 }
 
 fun telaDe(codigo: String?): Aberta? = when (codigo?.substringBefore(':')) {
@@ -81,6 +84,9 @@ fun telaDe(codigo: String?): Aberta? = when (codigo?.substringBefore(':')) {
     "manutencao" -> Aberta.Manutencao(codigo.substringAfter(':').toLongOrNull())
     "gasto" -> Aberta.Gasto
     IR_KM -> Aberta.Km
+    "ajustes" -> Aberta.Ajustes
+    "ajuda" -> Aberta.Ajuda
+    "apresentacao" -> Aberta.Apresentacao(codigo.endsWith("ajustes"))
     else -> null
 }
 
@@ -134,7 +140,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         preenchido = savedInstanceState?.getBoolean(PREENCHIDO) == true
         aberta = telaDe(if (savedInstanceState == null) intent.getStringExtra(IR) else savedInstanceState.getString(ABERTA))
-        enableEdgeToEdge(SystemBarStyle.auto(TRANSPARENT, TRANSPARENT), SystemBarStyle.auto(TRANSPARENT, TRANSPARENT))
+        Preferencias.ler(this)
+        enableEdgeToEdge()
         Lembretes.agendar(this)
         // Só ao abrir do zero: quem vem de um aviso, do widget ou volta a um formulário vai direto.
         val doZero = savedInstanceState == null && intent.getStringExtra(IR) == null
@@ -151,10 +158,9 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun App(e: Estado) {
-        val permissao = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
         val moto = e.moto ?: return Entrada { nova ->
             mudar { comecar(nova) }
-            if (Build.VERSION.SDK_INT >= 33) permissao.launch(Manifest.permission.POST_NOTIFICATIONS)
+            aberta = Aberta.Apresentacao(deAjustes = false)
         }
         var aba by rememberSaveable { mutableStateOf(Aba.HOJE) }
         var mais by remember { mutableStateOf(false) }
@@ -179,6 +185,17 @@ class MainActivity : ComponentActivity() {
                 is Aberta.Manutencao -> TelaManutencao(e, moto, tela.itemId, acoes, fechar)
                 Aberta.Gasto -> TelaGasto(acoes, fechar)
                 Aberta.Km -> TelaKm(moto, acoes, fechar)
+                Aberta.Ajustes -> TelaAjustes(e, acoes, fechar)
+                Aberta.Ajuda -> {
+                    val voltar = { aberta = Aberta.Ajustes }
+                    BackHandler(onBack = voltar)
+                    TelaAjuda(voltar)
+                }
+                is Aberta.Apresentacao -> {
+                    val voltar = { aberta = if (tela.deAjustes) Aberta.Ajustes else null }
+                    BackHandler(onBack = voltar)
+                    TelaApresentacao(voltar)
+                }
                 null -> Column(Modifier.fillMaxSize()) {
                     AnimatedContent(
                         aba, Modifier.weight(1f), transitionSpec = { fadeIn(tween(PASSO)) togetherWith fadeOut(tween(PASSO)) },

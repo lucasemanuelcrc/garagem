@@ -86,6 +86,9 @@ interface Consultas {
     @Delete fun apagar(i: Item)
     @Delete fun apagar(r: Registro)
     @Delete fun apagar(d: Documento)
+    @Query("DELETE FROM Item") fun apagarItens()
+    @Query("DELETE FROM Registro") fun apagarRegistros()
+    @Query("DELETE FROM Documento") fun apagarDocumentos()
 }
 
 @Database(entities = [Moto::class, Item::class, Registro::class, Documento::class], version = 1)
@@ -129,5 +132,14 @@ fun Banco.anotarFeito(itemId: Long, hoje: Long): Registro? = runInTransaction(Ca
         r.copy(id = consultas().salvar(r))
     }
 })
+
+/** Guarda a correção de um registro; o km da moto acompanha quando era dele. */
+fun Banco.corrigir(antigo: Registro, novo: Registro, hoje: Long) = runInTransaction {
+    val c = consultas()
+    c.salvar(novo)
+    val m = c.moto() ?: return@runInTransaction
+    val km = kmCorrigido(m.km, antigo.km, novo.km, c.registros().filter { it.id != novo.id }.mapNotNull { it.km })
+    if (km != m.km) c.salvar(m.copy(km = km, kmDia = hoje))
+}
 
 fun pastaDeFotos(c: Context) = File(c.filesDir, "fotos").apply { mkdirs() }

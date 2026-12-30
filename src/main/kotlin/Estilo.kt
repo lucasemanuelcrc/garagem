@@ -3,7 +3,12 @@
 package app.prumo.garagem
 
 import android.os.SystemClock
+import android.graphics.Color.TRANSPARENT
 import android.view.HapticFeedbackConstants
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.LocalActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.platform.LocalView
@@ -23,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -67,7 +73,14 @@ val cores @Composable get() = LocalCores.current
 
 @Composable
 fun Tema(conteudo: @Composable () -> Unit) {
-    val c = if (isSystemInDarkTheme()) ESCURO else CLARO
+    val escuro = when (Preferencias.tema) { 1 -> true; 2 -> isSystemInDarkTheme(); else -> false }
+    val c = if (escuro) ESCURO else CLARO
+    // Os ícones das barras do sistema seguem o tema do app, não o do celular.
+    val tela = LocalActivity.current as? ComponentActivity
+    LaunchedEffect(escuro) {
+        val barra = if (escuro) SystemBarStyle.dark(TRANSPARENT) else SystemBarStyle.light(TRANSPARENT, TRANSPARENT)
+        tela?.enableEdgeToEdge(barra, barra)
+    }
     val material = if (c.escuro) darkColorScheme(primary = LASER, surfaceContainerHigh = c.cartao) else lightColorScheme(primary = c.verde, surfaceContainerHigh = c.cartao)
     CompositionLocalProvider(LocalCores provides c) { MaterialTheme(material, content = conteudo) }
 }

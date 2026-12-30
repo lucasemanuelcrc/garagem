@@ -1,7 +1,15 @@
 package app.prumo.garagem
 
 import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -18,14 +26,14 @@ import java.time.LocalDate
 @Composable
 fun TelaMoto(e: Estado, moto: Moto, acoes: Acoes) {
     var editar by rememberSaveable { mutableStateOf(false) }
-    var apagar by rememberSaveable { mutableStateOf<Long?>(null) }
+    var aberto by rememberSaveable { mutableStateOf<Long?>(null) }
     var gerando by remember { mutableStateOf(false) }
     val c = LocalContext.current
     val escopo = rememberCoroutineScope()
     val servicos = e.registros.filter { it.tipo == Tipo.SERVICO }
 
     Pagina {
-        Cabecalho(moto.apelido, "editar") { editar = true }
+        Cabecalho(moto.apelido, "editar", depois = { Engrenagem { acoes.abrir(Aberta.Ajustes) } }) { editar = true }
         Texto(
             listOfNotNull("${moto.cilindrada.curto} cc", moto.ano?.toString(), "na garagem desde ${comAno(LocalDate.ofEpochDay(moto.desde))}").joinToString(" · "),
             12, cores.fraca,
@@ -37,13 +45,15 @@ fun TelaMoto(e: Estado, moto: Moto, acoes: Acoes) {
                 antiga?.let { File(pastaDeFotos(c), it).delete() }
             }
         }
-        if (moto.foto == null) Cartao(Modifier.height(160.dp), cores.menta, trocarFoto) {
+        // Uma cópia trazida de outro aparelho pode citar uma foto que não veio.
+        val foto = remember(moto.foto) { moto.foto?.let { File(pastaDeFotos(c), it) }?.takeIf { it.exists() } }
+        if (foto == null) Cartao(Modifier.height(160.dp), cores.menta, trocarFoto) {
             Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) {
                 Traco(MOTOCA, cores.verde, 80.dp, 1.2f)
                 Texto("sua foto aqui", 12, cores.verde)
             }
         } else {
-            Foto(File(pastaDeFotos(c), moto.foto), Modifier.fillMaxWidth().height(200.dp))
+            Foto(foto, Modifier.fillMaxWidth().height(200.dp))
             Toque("trocar foto", Modifier.align(Alignment.End)) { trocarFoto() }
         }
         Cartao {
@@ -53,7 +63,11 @@ fun TelaMoto(e: Estado, moto: Moto, acoes: Acoes) {
                 "com nota" to servicos.count { it.foto != null }.toString(),
             )
         }
-        if (servicos.isNotEmpty()) Lista(servicos.take(5)) { r -> LinhaDeRegistro(r) { apagar = r.id } }
+        if (servicos.isNotEmpty()) Lista(servicos.take(5)) { r -> LinhaDeRegistro(r) { aberto = r.id } }
+        else Cartao {
+            Texto("Nenhum serviço ainda.", 15, modifier = Modifier.fillMaxWidth(), peso = FontWeight.SemiBold, centro = true)
+            Texto("O que você fizer na moto aparece aqui e no dossiê.", 13, cores.fraca, Modifier.fillMaxWidth().padding(top = 4.dp), centro = true)
+        }
         Cartao(fundo = cores.menta) {
             Texto("Vai vender? Leve a prova.", 14, cores.verde, peso = FontWeight.SemiBold)
             Texto("Um PDF com cada serviço, km e nota mostra que a moto foi bem cuidada.", 13)
@@ -69,7 +83,18 @@ fun TelaMoto(e: Estado, moto: Moto, acoes: Acoes) {
         }
     }
     if (editar) EditarMoto(moto, acoes) { editar = false }
-    e.registros.firstOrNull { it.id == apagar }?.let { Apagar(it, acoes) { apagar = null } }
+    e.registros.firstOrNull { it.id == aberto }?.let { Corrigir(it, acoes) { aberto = null } }
+}
+
+@Composable
+private fun Engrenagem(aoTocar: () -> Unit) = Box(
+    Modifier.padding(start = 4.dp).size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = aoTocar)
+        .semantics { contentDescription = "Ajustes" },
+    Alignment.Center,
+) {
+    Box(Modifier.size(40.dp).background(cores.cartao, CircleShape).border(1.dp, cores.borda, CircleShape), Alignment.Center) {
+        Traco("M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0M10.300 3h3.400l.500 2.400 1.800 1 2.300-.800 1.700 3-1.800 1.600v2.100l1.800 1.600-1.700 3-2.300-.800-1.800 1-.500 2.400h-3.400l-.500-2.400-1.800-1-2.300.800-1.700-3L5.800 12.300v-2.100L4 8.600l1.700-3 2.300.800 1.800-1z", cores.tinta, 20.dp)
+    }
 }
 
 @Composable

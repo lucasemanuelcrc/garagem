@@ -15,7 +15,9 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import kotlin.concurrent.thread
 
-private const val CANAL = "lembretes"
+/** Um canal para cada tipo, para a pessoa silenciar um sem perder o outro. */
+private const val CANAL_VENCE = "vence"
+private const val CANAL_KM = "km"
 private const val AVISO_ITEM = 1
 private const val AVISO_PAPEL = 2
 private const val AVISO_KM = 3
@@ -39,7 +41,7 @@ fun avisos(e: Estado, hoje: LocalDate): Triple<Aviso?, Aviso?, Aviso?> {
     }
     val papel = e.documentos.firstOrNull { it.vence - hoje.toEpochDay() <= 15 }?.let {
         val dias = ChronoUnit.DAYS.between(hoje, LocalDate.ofEpochDay(it.vence))
-        Aviso(it.nome, if (dias < 0) "Venceu em ${comAno(LocalDate.ofEpochDay(it.vence))}." else if (dias == 0L) "Vence hoje." else "Vence em $dias dias.")
+        Aviso(it.nome, if (dias < 0) "Venceu em ${comAno(LocalDate.ofEpochDay(it.vence))}." else if (dias == 0L) "Vence hoje." else "Vence em ${quantos(dias.toInt(), "dia", "dias")}.")
     }
     val km = if (hoje.toEpochDay() - moto.kmDia >= 7) Aviso("Qual o km de hoje?", "Responda aqui mesmo, sem abrir o app.") else null
     return Triple(item, papel, km)
@@ -73,7 +75,7 @@ object Lembretes {
 
     /** Depois de uma resposta digitada o Android só solta o aviso se ele for atualizado; cancelar não basta. */
     fun responder(c: Context, texto: String, sumir: Boolean) {
-        val aviso = Notification.Builder(c, CANAL).setSmallIcon(R.drawable.aviso).setContentTitle(texto)
+        val aviso = Notification.Builder(c, CANAL_KM).setSmallIcon(R.drawable.aviso).setContentTitle(texto)
             .setContentIntent(abrir(c)).setAutoCancel(true).setOnlyAlertOnce(true)
         if (sumir) aviso.setTimeoutAfter(4000) else aviso.addAction(respostaDeKm(c))
         c.getSystemService(NotificationManager::class.java).notify(AVISO_KM, aviso.build())
@@ -81,11 +83,18 @@ object Lembretes {
 
     fun avisar(c: Context, e: Estado) {
         val n = c.getSystemService(NotificationManager::class.java)
-        n.createNotificationChannel(NotificationChannel(CANAL, "Lembretes da moto", NotificationManager.IMPORTANCE_DEFAULT))
-        fun base(a: Aviso) = Notification.Builder(c, CANAL).setSmallIcon(R.drawable.aviso).setContentTitle(a.titulo).setContentText(a.texto)
+        n.createNotificationChannel(NotificationChannel(CANAL_VENCE, "O que vence", NotificationManager.IMPORTANCE_DEFAULT))
+        n.createNotificationChannel(NotificationChannel(CANAL_KM, "Perguntar o km", NotificationManager.IMPORTANCE_DEFAULT))
+        // O canal único das versões anteriores.
+        n.deleteNotificationChannel("lembretes")
+        fun base(a: Aviso, canal: String = CANAL_VENCE) = Notification.Builder(c, canal).setSmallIcon(R.drawable.aviso).setContentTitle(a.titulo).setContentText(a.texto)
             .setCategory(Notification.CATEGORY_REMINDER).setContentIntent(abrir(c)).setAutoCancel(true)
         fun acao(nome: String, p: PendingIntent) = Notification.Action.Builder(null, nome, p)
-        val (item, papel, km) = avisos(e, LocalDate.now())
+        val todos = avisos(e, LocalDate.now())
+        val vence = Preferencias.avisaVence(c)
+        val item = todos.first.takeIf { vence }
+        val papel = todos.second.takeIf { vence }
+        val km = todos.third.takeIf { Preferencias.avisaKm(c) }
         if (item == null) n.cancel(AVISO_ITEM) else n.notify(
             AVISO_ITEM,
             base(item)
@@ -94,7 +103,7 @@ object Lembretes {
                 .build(),
         )
         if (papel == null) n.cancel(AVISO_PAPEL) else n.notify(AVISO_PAPEL, base(papel).build())
-        if (km == null) n.cancel(AVISO_KM) else n.notify(AVISO_KM, base(km).addAction(respostaDeKm(c)).build())
+        if (km == null) n.cancel(AVISO_KM) else n.notify(AVISO_KM, base(km, CANAL_KM).addAction(respostaDeKm(c)).build())
     }
 }
 

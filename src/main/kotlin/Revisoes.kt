@@ -15,7 +15,7 @@ import java.time.temporal.ChronoUnit
 
 private fun intervalo(i: Item) = listOfNotNull(
     i.km?.let { "a cada ${numero(it)} km" },
-    i.meses?.let { "${it} meses" },
+    i.meses?.let { quantos(it, "mês", "meses") },
 ).joinToString(" ou ").ifEmpty { "sem intervalo" }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -25,16 +25,19 @@ fun Revisoes(e: Estado, acoes: Acoes) {
     // Guardam só o id (0 é um novo): a folha reabre se o Android matar o app.
     var item by rememberSaveable { mutableStateOf<Long?>(null) }
     var documento by rememberSaveable { mutableStateOf<Long?>(null) }
-    var apagar by rememberSaveable { mutableStateOf<Long?>(null) }
+    var aberto by rememberSaveable { mutableStateOf<Long?>(null) }
     val hoje = LocalDate.now()
+    val semFeitas = feitas && e.registros.none { it.tipo == Tipo.SERVICO }
 
-    Pagina {
+    Pagina(rodape = if (semFeitas) ({ Botao("Registrar manutenção") { acoes.abrir(Aberta.Manutencao(null)) } }) else null) {
         Cabecalho("Revisões", "+ item") { item = 0 }
         Segmentos(listOf(false, true), feitas, { if (it) "Feitas" else "Próximas" }) { feitas = it }
         if (feitas) {
             val servicos = e.registros.filter { it.tipo == Tipo.SERVICO }
-            if (servicos.isEmpty()) Texto("Nenhum serviço anotado ainda.", 14, cores.fraca)
-            else Lista(servicos) { r -> LinhaDeRegistro(r) { apagar = r.id } }
+            if (servicos.isEmpty()) Vazio(
+                "M78 22a24 24 0 0 0-22 33L22 89l11 11 34-34a24 24 0 0 0 31-30L84 50l-16-4-4-16z", "M70 92l10 10 22-24",
+                "Nenhum serviço anotado.", "Quando fizer algo na moto, registre aqui para o app contar a próxima.",
+            ) else Lista(servicos) { r -> LinhaDeRegistro(r) { aberto = r.id } }
         } else {
             val lista = proximas(e, hoje)
             if (lista.isNotEmpty()) Lista(lista) { p ->
@@ -62,7 +65,7 @@ fun Revisoes(e: Estado, acoes: Acoes) {
             FlowRow(Modifier.fillMaxWidth().clickable { documento = d.id }.padding(vertical = 14.dp), Arrangement.SpaceBetween) {
                 Texto(d.nome, 14, modifier = Modifier.align(Alignment.CenterVertically).padding(end = 8.dp), peso = FontWeight.SemiBold)
                 if (dias <= 15) Box(Modifier.background(AMBAR.copy(alpha = 0.25f), CircleShape).padding(horizontal = 10.dp, vertical = 4.dp)) {
-                    Texto(if (dias < 0) "venceu" else if (dias == 0L) "vence hoje" else "vence em $dias dias", 12)
+                    Texto(if (dias < 0) "venceu" else if (dias == 0L) "vence hoje" else "vence em ${quantos(dias.toInt(), "dia", "dias")}", 12)
                 } else Texto("vence ${comAno(LocalDate.ofEpochDay(d.vence))}", 12, cores.fraca, Modifier.align(Alignment.CenterVertically))
             }
         }
@@ -75,7 +78,7 @@ fun Revisoes(e: Estado, acoes: Acoes) {
         val alvo = if (id == 0L) Documento(nome = "", vence = hoje.plusYears(1).toEpochDay()) else e.documentos.firstOrNull { it.id == id }
         alvo?.let { EditarDocumento(it, acoes) { documento = null } }
     }
-    e.registros.firstOrNull { it.id == apagar }?.let { Apagar(it, acoes) { apagar = null } }
+    e.registros.firstOrNull { it.id == aberto }?.let { Corrigir(it, acoes) { aberto = null } }
 }
 
 @Composable
@@ -86,7 +89,7 @@ private fun EditarItem(item: Item, acoes: Acoes, fechar: () -> Unit) {
     var apagando by rememberSaveable { mutableStateOf(false) }
     val perda = if (!mudou(nome, km, meses)) null else Perda(
         nome.trim().ifEmpty { "Novo item" },
-        km.toIntOrNull()?.let { "a cada ${numero(it)} km" }, meses.toIntOrNull()?.let { "a cada $it meses" },
+        km.toIntOrNull()?.let { "a cada ${numero(it)} km" }, meses.toIntOrNull()?.let { "a cada ${quantos(it, "mês", "meses")}" },
     )
     Folha(fechar, perda) {
     Texto(if (item.id == 0L) "Novo item" else item.nome, 22, modifier = Modifier.padding(bottom = 12.dp), peso = FontWeight.SemiBold)

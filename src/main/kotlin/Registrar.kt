@@ -43,7 +43,7 @@ private fun Registrando(titulo: String, sair: () -> Unit, fechar: () -> Unit, pr
                 salvar { gravou -> if (gravou) fechar() else salvando = false }
             }
         }) {
-            Cabecalho(titulo, "✕", sair)
+            Cabecalho(titulo, "✕", aoTocar = sair)
             conteudo()
         }
     }
@@ -204,7 +204,7 @@ fun TelaKm(moto: Moto, acoes: Acoes, fechar: () -> Unit) {
     val novo = km.toIntOrNull()
     val sair = saida(novo?.let { Perda("Km do painel", "${numero(it)} km") }, acoes, fechar)
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 16.dp)) {
-        Cabecalho("Atualizar km", "✕", sair)
+        Cabecalho("Atualizar km", "✕", aoTocar = sair)
         Column(Modifier.weight(1f).fillMaxWidth(), Arrangement.Center, Alignment.CenterHorizontally) {
             Texto(numero(novo ?: moto.km), 64, if (novo == null) cores.fraca else cores.tinta, peso = FontWeight.SemiBold, encolhe = true)
             Texto(

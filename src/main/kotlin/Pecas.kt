@@ -194,7 +194,7 @@ fun Divisor() = Box(Modifier.fillMaxWidth().height(1.dp).background(cores.borda)
 /** Uma linha de lista: título e detalhe à esquerda, valor à direita. */
 @Composable
 fun Linha(titulo: String, detalhe: String = "", valor: String = "", aoTocar: (() -> Unit)? = null) {
-    val moldura = Modifier.fillMaxWidth().then(if (aoTocar != null) Modifier.clickable(onClick = aoTocar) else Modifier).padding(vertical = 12.dp)
+    val moldura = Modifier.fillMaxWidth().heightIn(min = 48.dp).then(if (aoTocar != null) Modifier.clickable(onClick = aoTocar) else Modifier).padding(vertical = 12.dp)
     val textos: @Composable () -> Unit = {
         Texto(titulo, 14, peso = FontWeight.SemiBold)
         if (detalhe.isNotEmpty()) Texto(detalhe, 12, cores.fraca)
@@ -316,7 +316,10 @@ fun Escrita(
 @Composable
 fun Chave(ligada: Boolean, nome: String, aoMudar: (Boolean) -> Unit) = Switch(
     ligada, aoMudar, Modifier.semantics { contentDescription = nome },
-    colors = SwitchDefaults.colors(checkedTrackColor = LASER, checkedThumbColor = Color.White),
+    colors = SwitchDefaults.colors(
+        checkedTrackColor = LASER, checkedThumbColor = Color.White,
+        uncheckedTrackColor = cores.borda, uncheckedThumbColor = cores.fraca, uncheckedBorderColor = cores.fraca,
+    ),
 )
 
 /** A data escolhida no calendário do próprio Android. */
@@ -422,11 +425,30 @@ fun Confirmar(
 
 /** Título de tela com o botão do canto. */
 @Composable
-fun Cabecalho(titulo: String, botao: String, aoTocar: () -> Unit) = Row(
+fun Cabecalho(titulo: String, botao: String, depois: @Composable () -> Unit = {}, aoTocar: () -> Unit) = Row(
     Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     Texto(titulo, 26, modifier = Modifier.weight(1f).padding(end = 8.dp), peso = FontWeight.SemiBold, encolhe = true)
     Chip(botao, descricao = if (botao == "✕") "Fechar" else null, aoTocar = aoTocar)
+    depois()
+}
+
+/** Nada por aqui ainda: um desenho, a frase e o próximo passo. */
+@Composable
+fun Vazio(traco: String, verde: String, frase: String, detalhe: String) = Column(
+    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 40.dp), horizontalAlignment = Alignment.CenterHorizontally,
+) {
+    val tinta = cores.tinta
+    val desenho = remember(traco) { caminho(traco) }
+    val destaque = remember(verde) { caminho(verde) }
+    Canvas(Modifier.size(120.dp)) {
+        scale(size.width / 120f, pivot = androidx.compose.ui.geometry.Offset.Zero) {
+            drawPath(desenho, tinta, style = Stroke(4f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(destaque, LASER, style = Stroke(4f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
+    }
+    Texto(frase, 17, modifier = Modifier.padding(top = 18.dp, bottom = 8.dp), peso = FontWeight.SemiBold, centro = true)
+    Texto(detalhe, 13, cores.fraca, centro = true)
 }
 
 /** Tela que rola, com a margem lateral e o espaço entre os blocos. */

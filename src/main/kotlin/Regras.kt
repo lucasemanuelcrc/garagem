@@ -151,6 +151,19 @@ private val COM_ANO = DateTimeFormatter.ofPattern("d MMM yyyy", BR)
 fun curta(d: LocalDate) = d.format(CURTA).replace(".", "")
 fun longa(d: LocalDate) = d.format(LONGA)
 fun comAno(d: LocalDate) = d.format(COM_ANO).replace(".", "")
+/** "1 dia", "2 dias". */
+fun quantos(n: Int, um: String, varios: String) = "${numero(n)} ${if (n == 1) um else varios}"
+
+/**
+ * O km da moto depois de corrigir um registro. Se o registro errado era o que tinha definido o km,
+ * o km volta junto, até onde os outros registros permitem.
+ */
+fun kmCorrigido(moto: Int, antigo: Int?, novo: Int?, outros: List<Int>): Int = when {
+    novo == null -> moto
+    antigo == moto -> maxOf(novo, outros.maxOrNull() ?: novo)
+    else -> maxOf(moto, novo)
+}
+
 /** "a", "a e b", "a, b e c.": o que a pessoa preencheu, numa frase. */
 fun juntar(partes: List<String>): String =
     if (partes.isEmpty()) ""

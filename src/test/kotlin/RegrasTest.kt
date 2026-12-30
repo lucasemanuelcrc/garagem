@@ -25,6 +25,21 @@ class RegrasTest {
         assertEquals(32.0, ritmo(moto, listOf(abastece(30, 17460, 5000, 3000)), hoje.toEpochDay())!!, 0.001)
     }
 
+    @Test fun kmAcompanhaACorrecao() {
+        // Digitou 100.000 no lugar de 10.000: o km da moto volta junto.
+        assertEquals(10000, kmCorrigido(100000, 100000, 10000, listOf(9000)))
+        // Há outro registro mais alto: o km não desce além dele.
+        assertEquals(10500, kmCorrigido(100000, 100000, 10000, listOf(10500)))
+        // Registro antigo corrigido não mexe no km atual.
+        assertEquals(12000, kmCorrigido(12000, 9000, 9100, listOf(12000)))
+        assertEquals(12000, kmCorrigido(12000, null, null, emptyList()))
+    }
+
+    @Test fun contaNoSingularENoPlural() {
+        assertEquals("1 dia", quantos(1, "dia", "dias"))
+        assertEquals("1.000 dias", quantos(1000, "dia", "dias"))
+    }
+
     @Test fun juntaEmFrase() {
         assertEquals("", juntar(emptyList()))
         assertEquals("a.", juntar(listOf("a")))

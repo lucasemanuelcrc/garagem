@@ -49,7 +49,7 @@ fun gerarDossie(c: Context, moto: Moto, servicos: List<Registro>): File {
             }
             tela.drawText(comAno(LocalDate.ofEpochDay(r.dia)), MARGEM, y, corpo)
             tela.drawText(r.km?.let { "${numero(it)} km" }.orEmpty(), MARGEM + 90, y, corpo)
-            tela.drawText(r.nome + if (r.foto != null) " (nota)" else "", MARGEM + 170, y, corpo)
+            tela.drawText(r.nome + if (r.foto != null && File(pastaDeFotos(c), r.foto).exists()) " (nota)" else "", MARGEM + 170, y, corpo)
             tela.drawText(reais(r.valor), LARGURA - MARGEM - corpo.measureText(reais(r.valor)), y, corpo)
             y += 22
         }
