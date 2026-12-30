@@ -76,6 +76,7 @@ fun Hoje(e: Estado, moto: Moto, acoes: Acoes) {
             if (apertado) {
                 Topo(moto, true) { editar = true }
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    AvisoDeVersao()
                     Resposta(p, moto, true) { acoes.abrir(Aberta.Km) }
                     Trilho(lista.take(3))
                 }
@@ -87,7 +88,10 @@ fun Hoje(e: Estado, moto: Moto, acoes: Acoes) {
                         if (!baixa) Peso(68.dp)
                         Spacer(Modifier.weight(0.3f))
                     }
-                    Topo(moto, false) { editar = true }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Topo(moto, false) { editar = true }
+                        AvisoDeVersao()
+                    }
                 }
                 Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Resposta(p, moto, false) { acoes.abrir(Aberta.Km) }

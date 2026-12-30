@@ -201,7 +201,7 @@ fun TelaAjustes(e: Estado, acoes: Acoes, fechar: () -> Unit) {
                 Divisor()
                 Linha("Como funciona", valor = "›") { acoes.abrir(Aberta.Apresentacao(deAjustes = true)) }
                 Divisor()
-                Linha("Versão", valor = remember { c.packageManager.getPackageInfo(c.packageName, 0).versionName.orEmpty() })
+                ProcurarAtualizacao()
             }
         }
     }

@@ -12,7 +12,14 @@ Garagem virtual da sua moto, para Android. Você anota abastecimentos, manutenç
 - **Moto**: foto, serviços com a nota fotografada e um dossiê em PDF para a hora de vender.
 - **Lembretes** com resposta direto na notificação e um **widget** com a próxima parada.
 
-Os dados ficam só no aparelho. Não há conta nem servidor.
+## Onde ficam os dados
+
+- **No aparelho.** O app funciona inteiro sem conta e sem internet.
+- **Na nuvem, se você quiser.** Entrando com o Google, uma cópia dos registros (sem as fotos) fica no Firestore, e só a sua conta lê.
+- **Em arquivo.** Em Ajustes dá para guardar uma cópia com tudo e as fotos, e trazê-la de volta.
+- **No backup do Android**, se ele estiver ligado no seu celular.
+
+Para saber se há versão nova, o app consulta este repositório no GitHub ao ser aberto, no máximo uma vez a cada 5 minutos. Nada seu vai na consulta.
 
 ## Compilar
 
@@ -22,7 +29,9 @@ Kotlin, Jetpack Compose e Room. Precisa do JDK do Android Studio, do SDK 37 e do
 gradle testDebugUnitTest assembleRelease
 ```
 
-A saída vai para `~/.prumo-garagem-build`, fora do projeto, por causa do limite de 260 caracteres do Windows. A versão release é assinada com a chave de depuração; publicar numa loja exige uma chave própria.
+A conta e a cópia na nuvem precisam de um `google-services.json` de um projeto do Firebase seu na raiz, com login do Google ligado e as regras de `firestore.rules`. Sem o arquivo, o app compila e funciona sem a conta.
+
+A saída vai para `~/.prumo-garagem-build`, fora do projeto, por causa do limite de 260 caracteres do Windows. A versão release é assinada com a chave de depuração; publicar numa loja exige uma chave própria. Uma atualização só instala por cima se for assinada com a mesma chave.
 
 Os intervalos de manutenção sugeridos são um ponto de partida. O manual da moto é quem manda.
 
