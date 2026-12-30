@@ -114,11 +114,14 @@ class HoraDoLembrete : BroadcastReceiver() {
                     TOCAR -> Lembretes.avisar(c, banco.ler())
                     AMANHA -> n.cancel(AVISO_ITEM)
                     JA_FIZ -> {
-                        val e = banco.ler()
-                        val item = e.itens.firstOrNull { it.id == intent.getLongExtra(ITEM, 0) }
-                        val moto = e.moto
-                        if (item != null && moto != null) {
-                            banco.registrar(Registro(tipo = Tipo.SERVICO, dia = hoje, km = moto.km, valor = 0, nome = item.nome, itemId = item.id), hoje)
+                        // Ler e gravar numa transação só: dois toques não passam juntos pela conferência.
+                        banco.runInTransaction {
+                            val e = banco.ler()
+                            val item = e.itens.firstOrNull { it.id == intent.getLongExtra(ITEM, 0) }
+                            val moto = e.moto
+                            if (item != null && moto != null && !jaAnotado(e.registros, item.id, hoje, moto.km)) {
+                                banco.registrar(Registro(tipo = Tipo.SERVICO, dia = hoje, km = moto.km, valor = 0, nome = item.nome, itemId = item.id), hoje)
+                            }
                         }
                         n.cancel(AVISO_ITEM)
                     }

@@ -4,6 +4,8 @@ package app.prumo.garagem
 
 import android.app.DatePickerDialog
 import android.graphics.BitmapFactory
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -23,6 +25,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,9 +34,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -52,6 +57,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalDate
@@ -287,12 +293,59 @@ fun Teclado(valor: String, aoMudar: (String) -> Unit) = Column(Modifier.fillMaxW
     }
 }
 
-/** A folha que sobe de baixo. */
+/** A folha que sobe de baixo. Com algo a perder, fechar pergunta antes. */
 @Composable
-fun Folha(aoFechar: () -> Unit, conteudo: @Composable ColumnScope.() -> Unit) =
-    ModalBottomSheet(aoFechar, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = cores.cartao) {
+fun Folha(aoFechar: () -> Unit, perda: Perda? = null, conteudo: @Composable ColumnScope.() -> Unit) {
+    val estado = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val escopo = rememberCoroutineScope()
+    val atual by rememberUpdatedState(perda)
+    var saindo by rememberSaveable { mutableStateOf(false) }
+    ModalBottomSheet(
+        // Arrastar, tocar fora e voltar já esconderam a folha: com algo mudado, ela sobe de novo.
+        { if (atual == null) aoFechar() else { saindo = true; escopo.launch { estado.show() } } },
+        sheetState = estado, containerColor = cores.cartao,
+    ) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp), content = conteudo)
+        if (saindo) perda?.let { Descartar(it, { saindo = false }, aoFechar) }
     }
+}
+
+/** O que some se a pessoa sair sem salvar. */
+class Perda(val nome: String, vararg val partes: String?)
+
+/** Verdadeiro quando o que está na tela difere do que estava ao abrir. */
+@Composable
+fun mudou(vararg campos: Any?): Boolean {
+    val agora = campos.joinToString("|")
+    val inicial = rememberSaveable { agora }
+    return agora != inicial
+}
+
+@Composable
+fun Descartar(perda: Perda, continuar: () -> Unit, descartar: () -> Unit) = Confirmar(
+    "Sair sem salvar?", perda.nome,
+    listOf(juntar(perda.partes.filterNotNull()), "O que você preencheu se perde.").filter { it.isNotEmpty() }.joinToString("\n"),
+    "Descartar", "Continuar preenchendo", torto = false, continuar, descartar,
+)
+
+/** A folha de confirmar: o prumo balança até parar, torto quando algo vai ser apagado. */
+@Composable
+fun Confirmar(
+    pergunta: String, nome: String, detalhe: String, sim: String, nao: String,
+    torto: Boolean = true, aoFechar: () -> Unit, aoConfirmar: () -> Unit,
+) = Folha(aoFechar) {
+    val angulo = remember { Animatable(if (torto) -18f else 22f) }
+    LaunchedEffect(Unit) { angulo.animateTo(if (torto) 14f else 0f, spring(dampingRatio = 0.2f, stiffness = 60f)) }
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.width(2.dp).height(30.dp).background(LASER))
+        Box(Modifier.graphicsLayer { rotationZ = angulo.value; transformOrigin = TransformOrigin(0.5f, 0f) }) { Peso(52.dp) }
+        Texto(pergunta, 15, cores.fraca, Modifier.padding(top = 18.dp), centro = true)
+        Texto(nome, 30, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp), peso = FontWeight.SemiBold, centro = true)
+        Texto(detalhe, 13, cores.fraca, Modifier.padding(bottom = 22.dp), centro = true)
+        Botao(sim, aoTocar = aoConfirmar)
+        Toque(nao, aoTocar = aoFechar)
+    }
+}
 
 /** Título de tela com o botão do canto. */
 @Composable

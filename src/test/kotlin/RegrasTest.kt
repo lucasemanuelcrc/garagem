@@ -1,6 +1,7 @@
 package app.prumo.garagem
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -24,6 +25,20 @@ class RegrasTest {
         assertEquals(32.0, ritmo(moto, listOf(abastece(30, 17460, 5000, 3000)), hoje.toEpochDay())!!, 0.001)
     }
 
+    @Test fun juntaEmFrase() {
+        assertEquals("", juntar(emptyList()))
+        assertEquals("a.", juntar(listOf("a")))
+        assertEquals("a, b e c.", juntar(listOf("a", "b", "c")))
+    }
+
+    @Test fun avisoDizOQueSai() {
+        val (pergunta, destaque, detalhe) = avisoDeApagar(abastece(0, 18420, 7950, 5000), hoje)
+        assertEquals("Apagar este abastecimento?", pergunta)
+        assertEquals("R$ 50,00", destaque.replace('\u00a0', ' '))
+        assertEquals("Gasolina, 30 dez, 7,95 L.\nSai dos gastos do mês e do consumo.\nNão dá para desfazer.", detalhe)
+        assertTrue(avisoDeApagar(servico(1, 0, 100).copy(foto = "f.jpg"), hoje).third.contains("A foto da nota vai junto."))
+    }
+
     @Test fun preveDataPeloRitmo() {
         val p = proxima(corrente, moto, listOf(servico(1, 30, 18100), abastece(30, 17460, 5000, 3000)), hoje)
         assertEquals(180, p.faltaKm)
@@ -42,6 +57,20 @@ class RegrasTest {
         val lista = proximas(e, hoje)
         assertEquals("Óleo", lista.first().item.nome)
         assertTrue(lista.last().conferir)
+    }
+
+    @Test fun jaFizDuasVezesAnotaUma() {
+        val r = listOf(servico(1, 0, 18420))
+        assertTrue(jaAnotado(r, 1, dia(0), 18420))
+        assertFalse(jaAnotado(r, 1, dia(0), 18500))
+        assertFalse(jaAnotado(r, 2, dia(0), 18420))
+    }
+
+    @Test fun telaAbertaVoltaIgual() {
+        listOf(Aberta.Abastecer, Aberta.Manutencao(null), Aberta.Manutencao(7), Aberta.Gasto, Aberta.Km).forEach {
+            assertEquals(it, telaDe(it.codigo()))
+        }
+        assertNull(telaDe(null))
     }
 
     @Test fun consumoSoEntreTanquesCheios() {

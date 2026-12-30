@@ -2,6 +2,7 @@
 
 package app.prumo.garagem
 
+import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -19,6 +20,10 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,9 +96,17 @@ fun Cartao(modifier: Modifier = Modifier, fundo: Color = cores.cartao, aoTocar: 
 fun Botao(texto: String, modifier: Modifier = Modifier, ativo: Boolean = true, aoTocar: () -> Unit) {
     val c = cores
     val fundo = if (!ativo) c.borda else if (c.escuro) LASER else c.tinta
+    // Dois toques seguidos contam como um: nada é gravado em dobro.
+    var ultimo by remember { mutableLongStateOf(0L) }
     Box(
         modifier.fillMaxWidth().heightIn(min = 60.dp).clip(CircleShape).background(fundo)
-            .clickable(enabled = ativo, role = Role.Button, onClick = aoTocar).padding(horizontal = 20.dp, vertical = 10.dp),
+            .clickable(enabled = ativo, role = Role.Button) {
+                val agora = SystemClock.elapsedRealtime()
+                if (agora - ultimo > 600) {
+                    ultimo = agora
+                    aoTocar()
+                }
+            }.padding(horizontal = 20.dp, vertical = 10.dp),
         Alignment.Center,
     ) { Texto(texto, 16, if (!ativo) c.fraca else if (c.escuro) TINTA else Color.White, peso = FontWeight.SemiBold, centro = true) }
 }

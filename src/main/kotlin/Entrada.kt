@@ -24,12 +24,9 @@ fun Entrada(aoTerminar: (Moto) -> Unit) {
     var km by rememberSaveable { mutableStateOf("") }
     var cilindrada by rememberSaveable { mutableStateOf(Cilindrada.MEDIA) }
     var apelido by rememberSaveable { mutableStateOf("") }
-    var entrou by remember { mutableStateOf(false) }
     BackHandler(passo > 0) { passo-- }
 
     fun terminar() {
-        if (entrou) return
-        entrou = true
         val hoje = LocalDate.now().toEpochDay()
         aoTerminar(Moto(apelido = apelido.trim().ifEmpty { "Sua moto" }, cilindrada = cilindrada, km = km.toIntOrNull() ?: 0, kmDia = hoje, desde = hoje))
     }

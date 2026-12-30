@@ -17,8 +17,8 @@ import java.time.LocalDate
 
 @Composable
 fun TelaMoto(e: Estado, moto: Moto, acoes: Acoes) {
-    var editar by remember { mutableStateOf(false) }
-    var apagar by remember { mutableStateOf<Registro?>(null) }
+    var editar by rememberSaveable { mutableStateOf(false) }
+    var apagar by rememberSaveable { mutableStateOf<Long?>(null) }
     var gerando by remember { mutableStateOf(false) }
     val c = LocalContext.current
     val escopo = rememberCoroutineScope()
@@ -30,14 +30,14 @@ fun TelaMoto(e: Estado, moto: Moto, acoes: Acoes) {
             listOfNotNull("${moto.cilindrada.curto} cc", moto.ano?.toString(), "na garagem desde ${comAno(LocalDate.ofEpochDay(moto.desde))}").joinToString(" · "),
             12, cores.fraca,
         )
-        fun trocarFoto() = acoes.escolherFoto { nova ->
+        val trocarFoto = rememberEscolherFoto { nova ->
             val antiga = moto.foto
             acoes.mudar {
                 consultas().salvar(consultas().moto()!!.copy(foto = nova))
                 antiga?.let { File(pastaDeFotos(c), it).delete() }
             }
         }
-        if (moto.foto == null) Cartao(Modifier.height(160.dp), cores.menta, ::trocarFoto) {
+        if (moto.foto == null) Cartao(Modifier.height(160.dp), cores.menta, trocarFoto) {
             Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) {
                 Traco(MOTOCA, cores.verde, 80.dp, 1.2f)
                 Texto("sua foto aqui", 12, cores.verde)
@@ -60,7 +60,7 @@ fun TelaMoto(e: Estado, moto: Moto, acoes: Acoes) {
                 }
             }
         }
-        if (servicos.isNotEmpty()) Lista(servicos.take(5)) { r -> LinhaDeRegistro(r) { apagar = r } }
+        if (servicos.isNotEmpty()) Lista(servicos.take(5)) { r -> LinhaDeRegistro(r) { apagar = r.id } }
         Cartao(fundo = cores.menta) {
             Texto("Vai vender? Leve a prova.", 14, cores.verde, peso = FontWeight.SemiBold)
             Texto("Um PDF com cada serviço, km e nota mostra que a moto foi bem cuidada.", 13)
@@ -76,14 +76,17 @@ fun TelaMoto(e: Estado, moto: Moto, acoes: Acoes) {
         }
     }
     if (editar) EditarMoto(moto, acoes) { editar = false }
-    apagar?.let { Apagar(it, acoes) { apagar = null } }
+    e.registros.firstOrNull { it.id == apagar }?.let { Apagar(it, acoes) { apagar = null } }
 }
 
 @Composable
-fun EditarMoto(moto: Moto, acoes: Acoes, fechar: () -> Unit) = Folha(fechar) {
+fun EditarMoto(moto: Moto, acoes: Acoes, fechar: () -> Unit) {
     var apelido by rememberSaveable { mutableStateOf(moto.apelido) }
     var ano by rememberSaveable { mutableStateOf(moto.ano?.toString().orEmpty()) }
     var cilindrada by rememberSaveable { mutableStateOf(moto.cilindrada) }
+    val perda = if (!mudou(apelido, ano, cilindrada)) null
+    else Perda(apelido.trim().ifEmpty { "Sua moto" }, ano.ifEmpty { null }, "${cilindrada.curto} cc")
+    Folha(fechar, perda) {
     Texto("Sua moto", 22, modifier = Modifier.padding(bottom = 12.dp), peso = FontWeight.SemiBold)
     Campo("Apelido") { Escrita(apelido, { apelido = it }, "Sua moto", Modifier.width(180.dp), direita = true) }
     Campo("Ano") { Digitos(ano, { ano = it }, { if (it == 0L) "—" else it.toString() }, "Ano", modifier = Modifier.width(90.dp), maximo = 4) }
@@ -92,7 +95,7 @@ fun EditarMoto(moto: Moto, acoes: Acoes, fechar: () -> Unit) = Folha(fechar) {
     Botao("Salvar", Modifier.padding(top = 16.dp)) {
         // Os intervalos já ajustados não mudam com a cilindrada.
         val nova = moto.copy(apelido = apelido.trim().ifEmpty { "Sua moto" }, ano = ano.toIntOrNull(), cilindrada = cilindrada)
-        acoes.mudar { consultas().salvar(nova) }
-        fechar()
+        acoes.gravar({ consultas().salvar(nova) }) { if (it) fechar() }
+    }
     }
 }

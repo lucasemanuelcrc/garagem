@@ -3,8 +3,6 @@ package app.prumo.garagem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -36,21 +34,14 @@ fun LinhaDeRegistro(r: Registro, aoTocar: () -> Unit) = Linha(
 @Composable
 fun Apagar(r: Registro, acoes: Acoes, fechar: () -> Unit) {
     val c = androidx.compose.ui.platform.LocalContext.current
-    AlertDialog(
-        fechar,
-        title = { Texto("Apagar este registro?", 18, peso = FontWeight.SemiBold) },
-        text = { Texto("${r.nome}, ${comAno(LocalDate.ofEpochDay(r.dia))}, ${reais(r.valor)}. Não dá para desfazer.", 14) },
-        confirmButton = {
-            TextButton({
-                acoes.mudar {
-                    consultas().apagar(r)
-                    r.foto?.let { File(pastaDeFotos(c), it).delete() }
-                }
-                fechar()
-            }) { Texto("Apagar", 14, VERMELHO) }
-        },
-        dismissButton = { TextButton(fechar) { Texto("Cancelar", 14) } },
-    )
+    val (pergunta, destaque, detalhe) = avisoDeApagar(r, LocalDate.now())
+    Confirmar(pergunta, destaque, detalhe, "Apagar", "Manter", aoFechar = fechar) {
+        acoes.mudar {
+            consultas().apagar(r)
+            r.foto?.let { File(pastaDeFotos(c), it).delete() }
+        }
+        fechar()
+    }
 }
 
 @Composable
@@ -62,7 +53,7 @@ private fun RowScope.Numero(rotulo: String, valor: String) = Column(Modifier.wei
 @Composable
 fun Gastos(e: Estado, acoes: Acoes) {
     var meses by rememberSaveable { mutableLongStateOf(0) }
-    var apagar by remember { mutableStateOf<Registro?>(null) }
+    var apagar by rememberSaveable { mutableStateOf<Long?>(null) }
     val mes = YearMonth.now().minusMonths(meses)
     val m = resumo(e.registros, mes)
 
@@ -98,7 +89,7 @@ fun Gastos(e: Estado, acoes: Acoes) {
             }
         }
         if (m.registros.isEmpty()) Texto("Nada anotado neste mês.", 14, cores.fraca)
-        else Lista(m.registros) { r -> LinhaDeRegistro(r) { apagar = r } }
+        else Lista(m.registros) { r -> LinhaDeRegistro(r) { apagar = r.id } }
     }
-    apagar?.let { Apagar(it, acoes) { apagar = null } }
+    e.registros.firstOrNull { it.id == apagar }?.let { Apagar(it, acoes) { apagar = null } }
 }

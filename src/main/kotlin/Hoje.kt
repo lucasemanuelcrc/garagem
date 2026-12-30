@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -30,7 +31,7 @@ fun falta(p: Proxima) = when {
 /** O que vence, e quando: o fio de prumo, uma resposta e um botão. */
 @Composable
 fun Hoje(e: Estado, moto: Moto, acoes: Acoes) {
-    var editar by remember { mutableStateOf(false) }
+    var editar by rememberSaveable { mutableStateOf(false) }
     val lista = proximas(e, LocalDate.now())
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val baixa = maxHeight < 600.dp

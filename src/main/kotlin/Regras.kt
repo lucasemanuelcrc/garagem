@@ -16,6 +16,10 @@ fun itensSugeridos(c: Cilindrada): List<Item> = listOf(
     Item(nome = "Pastilhas de freio", acao = "Trocar as\npastilhas", km = 10000),
 )
 
+/** O mesmo serviço, no mesmo dia e km: um segundo toque em "Já fiz" não anota de novo. */
+fun jaAnotado(registros: List<Registro>, itemId: Long, dia: Long, km: Int) =
+    registros.any { it.itemId == itemId && it.dia == dia && it.km == km }
+
 /** Km por dia nos últimos 90 dias. Nulo enquanto há menos de uma semana de história. */
 fun ritmo(moto: Moto, registros: List<Registro>, hoje: Long): Double? {
     val pontos = (registros.mapNotNull { r -> r.km?.let { r.dia to it } } + (moto.kmDia to moto.km))
@@ -147,4 +151,31 @@ private val COM_ANO = DateTimeFormatter.ofPattern("d MMM yyyy", BR)
 fun curta(d: LocalDate) = d.format(CURTA).replace(".", "")
 fun longa(d: LocalDate) = d.format(LONGA)
 fun comAno(d: LocalDate) = d.format(COM_ANO).replace(".", "")
-fun nomeDoMes(m: YearMonth) = m.format(DateTimeFormatter.ofPattern("MMMM yyyy", BR)).replaceFirstChar { it.uppercase() }
+/** "a", "a e b", "a, b e c.": o que a pessoa preencheu, numa frase. */
+fun juntar(partes: List<String>): String =
+    if (partes.isEmpty()) ""
+    else (if (partes.size == 1) partes[0] else partes.dropLast(1).joinToString(", ") + " e " + partes.last()) + "."
+
+/** O que dizer antes de apagar um registro: a pergunta, o destaque e o que se perde. */
+fun avisoDeApagar(r: Registro, hoje: LocalDate): Triple<String, String, String> {
+    val d = LocalDate.ofEpochDay(r.dia)
+    val quando = if (d.year == hoje.year) curta(d) else comAno(d)
+    val (pergunta, destaque, linhas) = when (r.tipo) {
+        Tipo.ABASTECIMENTO -> Triple(
+            "Apagar este abastecimento?", reais(r.valor),
+            listOf("${r.nome}, $quando, ${litros(r.ml)}.", "Sai dos gastos do mês e do consumo."),
+        )
+        Tipo.SERVICO -> Triple(
+            "Apagar este serviço?", r.nome,
+            listOf(
+                listOfNotNull(quando, r.km?.let { "${numero(it)} km" }, r.valor.takeIf { it > 0 }?.let { reais(it) }).joinToString(", ") + ".",
+                if (r.valor > 0) "Sai do histórico, dos gastos e da previsão." else "Sai do histórico e da previsão.",
+            ),
+        )
+        Tipo.GASTO -> Triple("Apagar este gasto?", reais(r.valor), listOf("${r.nome}, $quando.", "Sai dos gastos do mês."))
+    }
+    val detalhe = linhas + listOfNotNull("A foto da nota vai junto.".takeIf { r.foto != null }, "Não dá para desfazer.")
+    return Triple(pergunta, destaque, detalhe.joinToString("\n"))
+}
+
+fun nomeDoMes(m: YearMonth) =m.format(DateTimeFormatter.ofPattern("MMMM yyyy", BR)).replaceFirstChar { it.uppercase() }

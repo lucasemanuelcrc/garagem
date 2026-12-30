@@ -101,8 +101,9 @@ abstract class Banco : RoomDatabase() {
 
 fun Banco.ler(): Estado = consultas().run { Estado(moto(), itens(), registros(), documentos()) }
 
-/** Cria a moto e os itens sugeridos para a cilindrada. */
+/** Cria a moto e os itens sugeridos para a cilindrada. Chamado de novo, não faz nada. */
 fun Banco.comecar(moto: Moto) = runInTransaction {
+    if (consultas().moto() != null) return@runInTransaction
     consultas().salvar(moto)
     itensSugeridos(moto.cilindrada).forEach { consultas().salvar(it) }
 }

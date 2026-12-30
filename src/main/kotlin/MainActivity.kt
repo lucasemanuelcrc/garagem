@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -45,6 +47,9 @@ const val IR = "ir"
 const val IR_ABASTECER = "abastecer"
 const val IR_KM = "km"
 
+private const val ABERTA = "aberta"
+private const val PREENCHIDO = "preenchido"
+
 /** As telas que cobrem as abas. */
 sealed interface Aberta {
     data object Abastecer : Aberta
@@ -53,37 +58,60 @@ sealed interface Aberta {
     data object Km : Aberta
 }
 
+/** A tela aberta em texto, para voltar a ela se o Android matar o app. */
+fun Aberta.codigo() = when (this) {
+    Aberta.Abastecer -> IR_ABASTECER
+    is Aberta.Manutencao -> "manutencao:${itemId ?: ""}"
+    Aberta.Gasto -> "gasto"
+    Aberta.Km -> IR_KM
+}
+
+fun telaDe(codigo: String?): Aberta? = when (codigo?.substringBefore(':')) {
+    IR_ABASTECER -> Aberta.Abastecer
+    "manutencao" -> Aberta.Manutencao(codigo.substringAfter(':').toLongOrNull())
+    "gasto" -> Aberta.Gasto
+    IR_KM -> Aberta.Km
+    else -> null
+}
+
 private enum class Aba(val nome: String, val icone: String) { HOJE("Hoje", CASA), REVISOES("Revisões", CHAVE), GASTOS("Gastos", GRAFICO), MOTO("Moto", MOTOCA) }
 
 class MainActivity : ComponentActivity() {
     private var estado by mutableStateOf<Estado?>(null)
     private var aberta by mutableStateOf<Aberta?>(null)
+    private var preenchido = false
 
-    /** Faz a mudança no banco, lê de novo e leva a novidade ao widget. */
-    private fun mudar(o: Banco.() -> Unit) {
+    /** Faz a mudança no banco, lê de novo e leva a novidade ao widget. [depois] diz se a mudança foi gravada. */
+    private fun mudar(depois: (Boolean) -> Unit = {}, o: Banco.() -> Unit) {
         lifecycleScope.launch {
-            try {
-                estado = withContext(Dispatchers.IO) {
-                    val b = Banco.de(applicationContext)
-                    b.o()
-                    b.ler().also { Atalho.desenhar(applicationContext, it) }
-                }
+            val banco = Banco.de(applicationContext)
+            val gravou = try {
+                withContext(Dispatchers.IO) { banco.o() }
+                true
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 android.util.Log.e("garagem", "banco", e)
                 Toast.makeText(applicationContext, "Não deu para salvar. Tente de novo.", Toast.LENGTH_LONG).show()
+                false
             }
+            // Separado de gravar: se só o widget falhar, o registro já está salvo e não pode ser repetido.
+            withContext(Dispatchers.IO) { runCatching { banco.ler() }.onSuccess { runCatching { Atalho.desenhar(applicationContext, it) } } }
+                .onSuccess { estado = it }
+            depois(gravou)
         }
     }
 
-    private fun destino(i: Intent?) = when (i?.getStringExtra(IR)) {
-        IR_ABASTECER -> Aberta.Abastecer
-        IR_KM -> Aberta.Km
-        else -> null
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(ABERTA, aberta?.codigo())
+        outState.putBoolean(PREENCHIDO, preenchido)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        aberta = destino(intent) ?: aberta
+        // Um formulário com algo preenchido fica: quem chegou pelo widget não perde o que digitou.
+        if (aberta == null || !preenchido) aberta = telaDe(intent.getStringExtra(IR)) ?: aberta
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -94,7 +122,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) aberta = destino(intent)
+        preenchido = savedInstanceState?.getBoolean(PREENCHIDO) == true
+        aberta = telaDe(if (savedInstanceState == null) intent.getStringExtra(IR) else savedInstanceState.getString(ABERTA))
         enableEdgeToEdge(SystemBarStyle.auto(TRANSPARENT, TRANSPARENT), SystemBarStyle.auto(TRANSPARENT, TRANSPARENT))
         Lembretes.agendar(this)
         setContent {
@@ -115,7 +144,9 @@ class MainActivity : ComponentActivity() {
         }
         var aba by rememberSaveable { mutableStateOf(Aba.HOJE) }
         var mais by remember { mutableStateOf(false) }
-        val acoes = Acoes(::mudar, { aberta = it }, escolherFoto())
+        // Filtros e rolagem de cada aba continuam como estavam ao voltar.
+        val guardado = rememberSaveableStateHolder()
+        val acoes = Acoes({ o -> mudar(o = o) }, { o, depois -> mudar(depois, o) }, { preenchido = it }) { aberta = it }
 
         aberta?.let { tela ->
             BackHandler { aberta = null }
@@ -131,11 +162,14 @@ class MainActivity : ComponentActivity() {
         BackHandler(aba != Aba.HOJE) { aba = Aba.HOJE }
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f)) {
-                when (aba) {
-                    Aba.HOJE -> Hoje(e, moto, acoes)
-                    Aba.REVISOES -> Revisoes(e, acoes)
-                    Aba.GASTOS -> Gastos(e, acoes)
-                    Aba.MOTO -> TelaMoto(e, moto, acoes)
+                // A chave é o nome: o hash de um enum muda a cada processo, e o guardado se perderia.
+                guardado.SaveableStateProvider(aba.name) {
+                    when (aba) {
+                        Aba.HOJE -> Hoje(e, moto, acoes)
+                        Aba.REVISOES -> Revisoes(e, acoes)
+                        Aba.GASTOS -> Gastos(e, acoes)
+                        Aba.MOTO -> TelaMoto(e, moto, acoes)
+                    }
                 }
             }
             Barra(aba, { aba = it }) { mais = true }
@@ -159,39 +193,41 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-
-    /** Devolve a função que abre a galeria e copia a imagem escolhida para dentro do app. */
-    @Composable
-    private fun escolherFoto(): ((String) -> Unit) -> Unit {
-        val c = LocalContext.current
-        var depois by remember { mutableStateOf<((String) -> Unit)?>(null) }
-        val galeria = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
-            val entregar = depois ?: return@rememberLauncherForActivityResult
-            if (uri == null) return@rememberLauncherForActivityResult
-            lifecycleScope.launch {
-                val nome = withContext(Dispatchers.IO) {
-                    val arquivo = File(pastaDeFotos(c), "${UUID.randomUUID()}.jpg")
-                    runCatching {
-                        c.contentResolver.openInputStream(uri)!!.use { de -> arquivo.outputStream().use { de.copyTo(it) } }
-                        arquivo.name
-                    }.onFailure { arquivo.delete() }.getOrNull()
-                }
-                if (nome != null) entregar(nome) else Toast.makeText(c, "Não deu para abrir essa imagem.", Toast.LENGTH_LONG).show()
-            }
-        }
-        return { entregar ->
-            depois = entregar
-            galeria.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-        }
-    }
 }
 
 /** O que as telas podem pedir ao app. */
 class Acoes(
     val mudar: (Banco.() -> Unit) -> Unit,
+    /** Como [mudar], e avisa se gravou: um formulário só fecha depois disso. */
+    val gravar: (Banco.() -> Unit, (Boolean) -> Unit) -> Unit,
+    /** O formulário aberto diz se há algo a perder. */
+    val preenchido: (Boolean) -> Unit,
     val abrir: (Aberta) -> Unit,
-    val escolherFoto: ((String) -> Unit) -> Unit,
 )
+
+/**
+ * Abre a galeria e copia a imagem para dentro do app. Fica junto de quem usa a foto:
+ * assim ela ainda chega se o Android matar o app com a galeria aberta.
+ */
+@Composable
+fun rememberEscolherFoto(aoChegar: (String) -> Unit): () -> Unit {
+    val c = LocalContext.current.applicationContext
+    val escopo = rememberCoroutineScope()
+    val galeria = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        escopo.launch {
+            val nome = withContext(Dispatchers.IO) {
+                val arquivo = File(pastaDeFotos(c), "${UUID.randomUUID()}.jpg")
+                runCatching {
+                    c.contentResolver.openInputStream(uri)!!.use { de -> arquivo.outputStream().use { de.copyTo(it) } }
+                    arquivo.name
+                }.onFailure { arquivo.delete() }.getOrNull()
+            }
+            if (nome != null) aoChegar(nome) else Toast.makeText(c, "Não deu para abrir essa imagem.", Toast.LENGTH_LONG).show()
+        }
+    }
+    return { galeria.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+}
 
 @Composable
 private fun Barra(aba: Aba, trocar: (Aba) -> Unit, mais: () -> Unit) = Row(

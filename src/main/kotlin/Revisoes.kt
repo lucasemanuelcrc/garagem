@@ -21,22 +21,23 @@ private fun intervalo(i: Item) = listOfNotNull(
 @Composable
 fun Revisoes(e: Estado, acoes: Acoes) {
     var feitas by rememberSaveable { mutableStateOf(false) }
-    var item by remember { mutableStateOf<Item?>(null) }
-    var documento by remember { mutableStateOf<Documento?>(null) }
-    var apagar by remember { mutableStateOf<Registro?>(null) }
+    // Guardam só o id (0 é um novo): a folha reabre se o Android matar o app.
+    var item by rememberSaveable { mutableStateOf<Long?>(null) }
+    var documento by rememberSaveable { mutableStateOf<Long?>(null) }
+    var apagar by rememberSaveable { mutableStateOf<Long?>(null) }
     val hoje = LocalDate.now()
 
     Pagina {
-        Cabecalho("Revisões", "+ item") { item = Item(nome = "", acao = "", km = null) }
+        Cabecalho("Revisões", "+ item") { item = 0 }
         Segmentos(listOf(false, true), feitas, { if (it) "Feitas" else "Próximas" }) { feitas = it }
         if (feitas) {
             val servicos = e.registros.filter { it.tipo == Tipo.SERVICO }
             if (servicos.isEmpty()) Texto("Nenhum serviço anotado ainda.", 14, cores.fraca)
-            else Lista(servicos) { r -> LinhaDeRegistro(r) { apagar = r } }
+            else Lista(servicos) { r -> LinhaDeRegistro(r) { apagar = r.id } }
         } else {
             val lista = proximas(e, hoje)
             if (lista.isNotEmpty()) Lista(lista) { p ->
-                Column(Modifier.fillMaxWidth().clickable { item = p.item }.padding(vertical = 12.dp)) {
+                Column(Modifier.fillMaxWidth().clickable { item = p.item.id }.padding(vertical = 12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Texto(p.item.nome, 14, modifier = Modifier.weight(1f), peso = FontWeight.SemiBold)
                         Texto(falta(p) + (p.data?.takeIf { !p.vencido && p.faltaKm != null }?.let { " · ${curta(it)}" } ?: ""), 12, cores.fraca)
@@ -51,12 +52,12 @@ fun Revisoes(e: Estado, acoes: Acoes) {
         }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Texto("Papelada", 12, cores.fraca, Modifier.weight(1f))
-            Toque("+ documento", cor = cores.verde) { documento = Documento(nome = "", vence = hoje.plusYears(1).toEpochDay()) }
+            Toque("+ documento", cor = cores.verde) { documento = 0 }
         }
         if (e.documentos.isEmpty()) Texto("Licenciamento, seguro, CNH: anote o vencimento e o app avisa.", 13, cores.fraca)
         else Lista(e.documentos) { d ->
             val dias = ChronoUnit.DAYS.between(hoje, LocalDate.ofEpochDay(d.vence))
-            Row(Modifier.fillMaxWidth().clickable { documento = d }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clickable { documento = d.id }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Texto(d.nome, 14, modifier = Modifier.weight(1f), peso = FontWeight.SemiBold)
                 if (dias <= 15) Box(Modifier.background(AMBAR.copy(alpha = 0.25f), CircleShape).padding(horizontal = 10.dp, vertical = 4.dp)) {
                     Texto(if (dias < 0) "venceu" else if (dias == 0L) "vence hoje" else "vence em $dias dias", 12)
@@ -64,16 +65,28 @@ fun Revisoes(e: Estado, acoes: Acoes) {
             }
         }
     }
-    item?.let { EditarItem(it, acoes) { item = null } }
-    documento?.let { EditarDocumento(it, acoes) { documento = null } }
-    apagar?.let { Apagar(it, acoes) { apagar = null } }
+    item?.let { id ->
+        val alvo = if (id == 0L) Item(nome = "", acao = "", km = null) else e.itens.firstOrNull { it.id == id }
+        alvo?.let { EditarItem(it, acoes) { item = null } }
+    }
+    documento?.let { id ->
+        val alvo = if (id == 0L) Documento(nome = "", vence = hoje.plusYears(1).toEpochDay()) else e.documentos.firstOrNull { it.id == id }
+        alvo?.let { EditarDocumento(it, acoes) { documento = null } }
+    }
+    e.registros.firstOrNull { it.id == apagar }?.let { Apagar(it, acoes) { apagar = null } }
 }
 
 @Composable
-private fun EditarItem(item: Item, acoes: Acoes, fechar: () -> Unit) = Folha(fechar) {
-    var nome by remember { mutableStateOf(item.nome) }
-    var km by remember { mutableStateOf(item.km?.toString().orEmpty()) }
-    var meses by remember { mutableStateOf(item.meses?.toString().orEmpty()) }
+private fun EditarItem(item: Item, acoes: Acoes, fechar: () -> Unit) {
+    var nome by rememberSaveable { mutableStateOf(item.nome) }
+    var km by rememberSaveable { mutableStateOf(item.km?.toString().orEmpty()) }
+    var meses by rememberSaveable { mutableStateOf(item.meses?.toString().orEmpty()) }
+    var apagando by rememberSaveable { mutableStateOf(false) }
+    val perda = if (!mudou(nome, km, meses)) null else Perda(
+        nome.trim().ifEmpty { "Novo item" },
+        km.toIntOrNull()?.let { "a cada ${numero(it)} km" }, meses.toIntOrNull()?.let { "a cada $it meses" },
+    )
+    Folha(fechar, perda) {
     Texto(if (item.id == 0L) "Novo item" else item.nome, 22, modifier = Modifier.padding(bottom = 12.dp), peso = FontWeight.SemiBold)
     if (item.id == 0L) Campo("Nome") { Escrita(nome, { nome = it }, "escreva", Modifier.width(180.dp), direita = true) }
     Campo("A cada quantos km") { Digitos(km, { km = it }, { if (it == 0L) "sem" else numero(it.toInt()) }, "A cada quantos km", modifier = Modifier.width(110.dp), maximo = 6) }
@@ -84,33 +97,39 @@ private fun EditarItem(item: Item, acoes: Acoes, fechar: () -> Unit) = Folha(fec
             nome = nome.trim(), acao = item.acao.ifEmpty { "Fazer\n${nome.trim().lowercase()}" },
             km = km.toIntOrNull(), meses = meses.toIntOrNull(),
         )
-        acoes.mudar { consultas().salvar(novo) }
-        fechar()
+        acoes.gravar({ consultas().salvar(novo) }) { if (it) fechar() }
     }
     if (item.id != 0L) {
         Toque("Registrar que fiz", Modifier.align(Alignment.CenterHorizontally), cores.verde) { fechar(); acoes.abrir(Aberta.Manutencao(item.id)) }
-        var certeza by remember { mutableStateOf(false) }
-        // Os serviços já anotados continuam no histórico.
-        Toque(if (certeza) "Toque de novo para apagar o item" else "Apagar item", Modifier.align(Alignment.CenterHorizontally), VERMELHO) {
-            if (!certeza) certeza = true else { acoes.mudar { consultas().apagar(item) }; fechar() }
-        }
+        Toque("Apagar item", Modifier.align(Alignment.CenterHorizontally), VERMELHO) { apagando = true }
+    }
+    if (apagando) Confirmar(
+        "Apagar este item?", item.nome,
+        "O app para de lembrar.\nOs serviços já anotados continuam no histórico.\nNão dá para desfazer.",
+        "Apagar", "Manter", aoFechar = { apagando = false },
+    ) { acoes.mudar { consultas().apagar(item) }; fechar() }
     }
 }
 
 @Composable
-private fun EditarDocumento(documento: Documento, acoes: Acoes, fechar: () -> Unit) = Folha(fechar) {
-    var nome by remember { mutableStateOf(documento.nome) }
-    var vence by remember { mutableLongStateOf(documento.vence) }
+private fun EditarDocumento(documento: Documento, acoes: Acoes, fechar: () -> Unit) {
+    var nome by rememberSaveable { mutableStateOf(documento.nome) }
+    var vence by rememberSaveable { mutableLongStateOf(documento.vence) }
+    var apagando by rememberSaveable { mutableStateOf(false) }
+    val perda = if (!mudou(nome, vence)) null else Perda(nome.trim().ifEmpty { "Novo documento" }, "vence ${comAno(LocalDate.ofEpochDay(vence))}")
+    Folha(fechar, perda) {
     Texto(if (documento.id == 0L) "Novo documento" else documento.nome, 22, modifier = Modifier.padding(bottom = 12.dp), peso = FontWeight.SemiBold)
     Campo("Nome") { Escrita(nome, { nome = it }, "Licenciamento", Modifier.width(180.dp), direita = true) }
     CampoData("Vence em", vence, futuro = true) { vence = it }
     Botao("Salvar", Modifier.padding(top = 12.dp), nome.isNotBlank()) {
         val novo = documento.copy(nome = nome.trim(), vence = vence)
-        acoes.mudar { consultas().salvar(novo) }
-        fechar()
+        acoes.gravar({ consultas().salvar(novo) }) { if (it) fechar() }
     }
-    if (documento.id != 0L) Toque("Apagar", Modifier.align(Alignment.CenterHorizontally), VERMELHO) {
-        acoes.mudar { consultas().apagar(documento) }
-        fechar()
+    if (documento.id != 0L) Toque("Apagar", Modifier.align(Alignment.CenterHorizontally), VERMELHO) { apagando = true }
+    if (apagando) Confirmar(
+        "Apagar este documento?", documento.nome,
+        "Vence em ${comAno(LocalDate.ofEpochDay(documento.vence))}.\nO app para de avisar.\nNão dá para desfazer.",
+        "Apagar", "Manter", aoFechar = { apagando = false },
+    ) { acoes.mudar { consultas().apagar(documento) }; fechar() }
     }
 }
