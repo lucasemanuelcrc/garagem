@@ -5,3 +5,6 @@ local.properties
 build/
 .gradle/
 .kotlin/
+
+# Vem do console do Firebase; nunca no repositório.
+google-services.json
