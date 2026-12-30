@@ -47,18 +47,11 @@ fun TelaMoto(e: Estado, moto: Moto, acoes: Acoes) {
             Toque("trocar foto", Modifier.align(Alignment.End)) { trocarFoto() }
         }
         Cartao {
-            Row {
-                listOf(
-                    "serviços" to servicos.size.toString(),
-                    "investidos" to reais(servicos.sumOf { it.valor }),
-                    "com nota" to servicos.count { it.foto != null }.toString(),
-                ).forEach { (rotulo, valor) ->
-                    Column(Modifier.weight(1f)) {
-                        Texto(rotulo, 11, cores.fraca)
-                        Texto(valor, 18, peso = FontWeight.SemiBold)
-                    }
-                }
-            }
+            Numeros(
+                "serviços" to servicos.size.toString(),
+                "investidos" to reais(servicos.sumOf { it.valor }),
+                "com nota" to servicos.count { it.foto != null }.toString(),
+            )
         }
         if (servicos.isNotEmpty()) Lista(servicos.take(5)) { r -> LinhaDeRegistro(r) { apagar = r.id } }
         Cartao(fundo = cores.menta) {

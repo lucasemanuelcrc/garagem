@@ -18,6 +18,7 @@ private fun intervalo(i: Item) = listOfNotNull(
     i.meses?.let { "${it} meses" },
 ).joinToString(" ou ").ifEmpty { "sem intervalo" }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Revisoes(e: Estado, acoes: Acoes) {
     var feitas by rememberSaveable { mutableStateOf(false) }
@@ -38,9 +39,10 @@ fun Revisoes(e: Estado, acoes: Acoes) {
             val lista = proximas(e, hoje)
             if (lista.isNotEmpty()) Lista(lista) { p ->
                 Column(Modifier.fillMaxWidth().clickable { item = p.item.id }.padding(vertical = 12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Texto(p.item.nome, 14, modifier = Modifier.weight(1f), peso = FontWeight.SemiBold)
-                        Texto(falta(p) + (p.data?.takeIf { !p.vencido && p.faltaKm != null }?.let { " · ${curta(it)}" } ?: ""), 12, cores.fraca)
+                    // Com letra grande o prazo desce para a linha de baixo, sem partir o nome.
+                    FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                        Texto(p.item.nome, 14, modifier = Modifier.align(Alignment.CenterVertically).padding(end = 8.dp), peso = FontWeight.SemiBold)
+                        Texto(falta(p) + (p.data?.takeIf { !p.vencido && p.faltaKm != null }?.let { " · ${curta(it)}" } ?: ""), 12, cores.fraca, Modifier.align(Alignment.CenterVertically))
                     }
                     Texto(intervalo(p.item), 12, cores.fraca, Modifier.padding(bottom = 8.dp))
                     Progresso(
@@ -57,11 +59,11 @@ fun Revisoes(e: Estado, acoes: Acoes) {
         if (e.documentos.isEmpty()) Texto("Licenciamento, seguro, CNH: anote o vencimento e o app avisa.", 13, cores.fraca)
         else Lista(e.documentos) { d ->
             val dias = ChronoUnit.DAYS.between(hoje, LocalDate.ofEpochDay(d.vence))
-            Row(Modifier.fillMaxWidth().clickable { documento = d.id }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Texto(d.nome, 14, modifier = Modifier.weight(1f), peso = FontWeight.SemiBold)
+            FlowRow(Modifier.fillMaxWidth().clickable { documento = d.id }.padding(vertical = 14.dp), Arrangement.SpaceBetween) {
+                Texto(d.nome, 14, modifier = Modifier.align(Alignment.CenterVertically).padding(end = 8.dp), peso = FontWeight.SemiBold)
                 if (dias <= 15) Box(Modifier.background(AMBAR.copy(alpha = 0.25f), CircleShape).padding(horizontal = 10.dp, vertical = 4.dp)) {
                     Texto(if (dias < 0) "venceu" else if (dias == 0L) "vence hoje" else "vence em $dias dias", 12)
-                } else Texto("vence ${comAno(LocalDate.ofEpochDay(d.vence))}", 12, cores.fraca)
+                } else Texto("vence ${comAno(LocalDate.ofEpochDay(d.vence))}", 12, cores.fraca, Modifier.align(Alignment.CenterVertically))
             }
         }
     }

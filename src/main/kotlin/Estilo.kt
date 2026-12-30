@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
@@ -29,6 +30,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
@@ -37,7 +40,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
 data class Cores(
@@ -71,8 +76,9 @@ val SORA = FontFamily(
 
 fun letra(tamanho: Int, cor: Color, peso: FontWeight = FontWeight.Normal) = TextStyle(
     color = cor, fontSize = tamanho.sp, fontWeight = peso, fontFamily = SORA,
-    lineHeight = (tamanho * if (tamanho > 24) 1.12f else 1.4f).sp,
-    letterSpacing = if (tamanho >= 20) (-tamanho * 0.04f).sp else 0.sp,
+    // Em "em" para acompanhar a letra quando ela encolhe.
+    lineHeight = if (tamanho > 24) 1.12.em else 1.4.em,
+    letterSpacing = if (tamanho >= 20) (-0.04).em else 0.em,
     fontFeatureSettings = "tnum",
 )
 
@@ -80,7 +86,22 @@ fun letra(tamanho: Int, cor: Color, peso: FontWeight = FontWeight.Normal) = Text
 fun Texto(
     texto: String, tamanho: Int = 15, cor: Color = cores.tinta, modifier: Modifier = Modifier,
     peso: FontWeight = FontWeight.Normal, centro: Boolean = false,
-) = Text(texto, modifier, style = letra(tamanho, cor, peso), textAlign = if (centro) TextAlign.Center else null)
+    /** Em vez de quebrar a palavra, a letra diminui até cada linha escrita caber. */
+    encolhe: Boolean = false,
+) = Text(
+    texto, modifier, style = letra(tamanho, cor, peso), textAlign = if (centro) TextAlign.Center else null,
+    maxLines = if (encolhe) texto.count { it == '\n' } + 1 else Int.MAX_VALUE,
+    overflow = if (encolhe) TextOverflow.Ellipsis else TextOverflow.Clip,
+    autoSize = if (encolhe) TextAutoSize.StepBased(12.sp, tamanho.sp, 1.sp) else null,
+)
+
+/** Letra grande do sistema: o que ficava lado a lado passa a ficar um embaixo do outro. */
+@Composable
+fun letraGrande() = LocalDensity.current.fontScale > 1.3f
+
+/** A altura da tela medida em letras: cai em tela baixa ou com letra grande. */
+@Composable
+fun alturaUtil() = LocalConfiguration.current.screenHeightDp / LocalDensity.current.fontScale
 
 @Composable
 fun Cartao(modifier: Modifier = Modifier, fundo: Color = cores.cartao, aoTocar: (() -> Unit)? = null, conteudo: @Composable ColumnScope.() -> Unit) {

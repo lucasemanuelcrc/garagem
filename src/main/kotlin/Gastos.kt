@@ -44,12 +44,7 @@ fun Apagar(r: Registro, acoes: Acoes, fechar: () -> Unit) {
     }
 }
 
-@Composable
-private fun RowScope.Numero(rotulo: String, valor: String) = Column(Modifier.weight(1f)) {
-    Texto(rotulo, 11, cores.fraca)
-    Texto(valor, 18, peso = FontWeight.SemiBold)
-}
-
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Gastos(e: Estado, acoes: Acoes) {
     var meses by rememberSaveable { mutableLongStateOf(0) }
@@ -60,18 +55,18 @@ fun Gastos(e: Estado, acoes: Acoes) {
     Pagina {
         Texto("Gastos", 26, modifier = Modifier.padding(top = 16.dp), peso = FontWeight.SemiBold)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Chip("‹") { meses++ }
+            Chip("‹", descricao = "Mês anterior") { meses++ }
             Texto(nomeDoMes(mes), 14, modifier = Modifier.weight(1f), peso = FontWeight.SemiBold, centro = true)
-            Chip("›") { if (meses > 0) meses-- }
+            Chip("›", descricao = "Próximo mês") { if (meses > 0) meses-- }
         }
         Cartao {
             Texto("Sua moto custou no mês", 12, cores.fraca)
-            Texto(reais(m.total), 40, modifier = Modifier.padding(bottom = 10.dp), peso = FontWeight.SemiBold)
-            Row {
-                Numero("por km", m.porKm?.let { reais(Math.round(it)) } ?: "—")
-                Numero("rodados", "${numero(m.km)} km")
-                Numero("consumo", m.kml?.let { "${decimal(it, 1)} km/l" } ?: "—")
-            }
+            Texto(reais(m.total), 40, modifier = Modifier.padding(bottom = 10.dp), peso = FontWeight.SemiBold, encolhe = true)
+            Numeros(
+                "por km" to (m.porKm?.let { reais(Math.round(it)) } ?: "—"),
+                "rodados" to "${numero(m.km)} km",
+                "consumo" to (m.kml?.let { "${decimal(it, 1)} km/l" } ?: "—"),
+            )
         }
         if (m.partes.isNotEmpty()) Cartao {
             Texto("Para onde foi", 14, peso = FontWeight.SemiBold)
@@ -81,9 +76,12 @@ fun Gastos(e: Estado, acoes: Acoes) {
                 }
             }
             m.partes.forEachIndexed { i, (nome, valor) ->
-                Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(8.dp).background(TONS[i % TONS.size], CircleShape))
-                    Texto(nome, 12, cores.fraca, Modifier.padding(start = 8.dp).weight(1f))
+                // Com letra grande o valor desce para a linha de baixo, sem partir o nome.
+                FlowRow(Modifier.fillMaxWidth().padding(vertical = 2.dp), Arrangement.SpaceBetween) {
+                    Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(8.dp).background(TONS[i % TONS.size], CircleShape))
+                        Texto(nome, 12, cores.fraca, Modifier.padding(start = 8.dp))
+                    }
                     Texto("${reais(valor)} · ${Math.round(valor * 100.0 / m.total)}%", 12, peso = FontWeight.SemiBold)
                 }
             }

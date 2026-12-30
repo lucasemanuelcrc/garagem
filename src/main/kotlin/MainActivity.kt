@@ -29,10 +29,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CancellationException
@@ -172,7 +174,11 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            Barra(aba, { aba = it }) { mais = true }
+            // Os nomes das abas crescem só até onde cabem num quinto da tela.
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, minOf(d.fontScale, 1.3f))) {
+                Barra(aba, { aba = it }) { mais = true }
+            }
         }
         if (mais) Folha({ mais = false }) {
             listOf(

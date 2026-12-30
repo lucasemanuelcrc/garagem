@@ -35,14 +35,16 @@ private fun saida(perda: Perda?, acoes: Acoes, fechar: () -> Unit): () -> Unit {
 @Composable
 private fun Registrando(titulo: String, sair: () -> Unit, fechar: () -> Unit, pronto: Boolean, salvar: ((Boolean) -> Unit) -> Unit, rotulo: String = "Salvar", conteudo: @Composable ColumnScope.() -> Unit) {
     var salvando by remember { mutableStateOf(false) }
+    val curto = letraGrande()
     Box(Modifier.navigationBarsPadding().imePadding()) {
-        Pagina {
-            Cabecalho(titulo, "✕", sair)
-            conteudo()
-            Botao(rotulo, Modifier.padding(top = 8.dp), pronto && !salvando) {
+        Pagina(rodape = {
+            Botao(if (curto) "Salvar" else rotulo, ativo = pronto && !salvando) {
                 salvando = true
                 salvar { gravou -> if (gravou) fechar() else salvando = false }
             }
+        }) {
+            Cabecalho(titulo, "✕", sair)
+            conteudo()
         }
     }
 }
@@ -95,7 +97,7 @@ fun TelaAbastecer(e: Estado, moto: Moto, acoes: Acoes, fechar: () -> Unit) {
             Campo("Litros · calculado") { Texto(litros(ml), 14, peso = FontWeight.SemiBold) }
             Campo("Km no painel") { Digitos(km, { km = it }, { numero(it.toInt()) }, "Km no painel", modifier = Modifier.width(120.dp)) }
             CampoData("Quando", dia) { dia = it }
-            Campo("Enchi o tanque") { Chave(cheio) { cheio = it } }
+            Campo("Enchi o tanque") { Chave(cheio, "Enchi o tanque") { cheio = it } }
         }
         comparar(e.registros)?.let {
             Cartao(fundo = cores.menta) {
@@ -204,7 +206,7 @@ fun TelaKm(moto: Moto, acoes: Acoes, fechar: () -> Unit) {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 16.dp)) {
         Cabecalho("Atualizar km", "✕", sair)
         Column(Modifier.weight(1f).fillMaxWidth(), Arrangement.Center, Alignment.CenterHorizontally) {
-            Texto(numero(novo ?: moto.km), 64, if (novo == null) cores.fraca else cores.tinta, peso = FontWeight.SemiBold)
+            Texto(numero(novo ?: moto.km), 64, if (novo == null) cores.fraca else cores.tinta, peso = FontWeight.SemiBold, encolhe = true)
             Texto(
                 if (novo != null && novo < moto.km) "menor que o atual, ${numero(moto.km)}: vai corrigir"
                 else if (novo != null && novo - moto.km > 3000) "${numero(novo - moto.km)} km a mais: confira"

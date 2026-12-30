@@ -145,6 +145,57 @@ body.uma .fila{grid-template-columns:390px}
 .opcoes .on{border-color:var(--l)}
 .rodape.botao{position:absolute;left:24px;right:24px;bottom:34px}
 .pular{position:absolute;left:0;right:0;bottom:58px;text-align:center;font-size:14px;color:var(--a)}
+.folha.conf{text-align:center;padding-top:12px}
+.conf .pega{margin-bottom:0}
+.conf .cordao{width:2px;height:30px;background:var(--l);margin:6px auto 0}
+.conf .peso{display:block;width:52px;height:75px;margin:0 auto;fill:var(--t);transform-origin:50% 0}
+.conf .peso.torto{transform:rotate(14deg)}
+.conf .perg{font-size:15px;color:var(--a);margin-top:18px}
+.conf h3{font-size:30px;font-weight:600;letter-spacing:-.04em;margin:4px 0 10px}
+.conf .det{font-size:13px;color:var(--a);margin-bottom:22px;line-height:1.5}
+.conf .botao{display:block}
+.conf .nao{display:block;padding-top:16px;font-size:14px;color:var(--a)}
+.fone.peq{width:360px;height:640px;border-radius:30px}
+.peq .status{padding-top:10px}
+.peq .q-tela{position:absolute;left:0;right:0;top:30px;bottom:72px;display:flex;flex-direction:column}
+.peq .q-tela.inteira{bottom:0}
+.peq .topo{padding:12px 20px 4px}
+.peq .marca svg{width:36px;height:36px}
+.peq h2{font-size:34px}
+.peq .chip{font-size:21px;padding:8px 16px;min-height:48px;display:grid;place-items:center}
+.peq .q-rola{flex:1;min-height:0;overflow:hidden;padding:4px 18px 0}
+.peq .q-centro{text-align:center}
+.peq .q-quando{font-size:25px;color:var(--v)}
+.peq .q-tela h3{font-size:42px;font-weight:600;letter-spacing:-.05em;line-height:1.1;margin:6px 0 10px}
+.peq .q-resto{font-size:23px;line-height:1.35;color:var(--a)}
+.q-trilho{position:relative;text-align:left;margin:18px 24px 0}
+.q-trilho::before{content:'';position:absolute;left:8px;top:10px;bottom:20px;width:2px;background:var(--l)}
+.q-trilho .p{position:relative;display:flex;justify-content:space-between;padding-left:36px;margin-bottom:16px;font-size:23px}
+.q-trilho .p::before{content:'';position:absolute;left:2px;top:8px;width:14px;height:14px;border-radius:50%;background:var(--f);border:3px solid var(--l);box-sizing:content-box;margin:-3px 0 0 -3px}
+.q-trilho .perto::before{background:var(--l)}
+.q-trilho b{font-weight:600}
+.q-trilho span{color:var(--a)}
+.peq .q-fixo{padding:8px 20px 8px;background:var(--f);text-align:center}
+.peq .q-fixo.q-risco{border-top:1px solid var(--b);padding:12px 20px 16px}
+.peq .botao{font-size:27px;padding:15px}
+.peq .nao{display:block;font-size:24px;color:var(--a);padding:10px 0 2px}
+.peq .nav{height:72px;font-size:14px}
+.peq .nav div{padding-top:9px}
+.peq .nav .mais b{margin-top:0}
+.q-opcoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.q-opcoes span{font-size:23px;padding:10px 18px;border-radius:99px;background:var(--c);border:1px solid var(--b)}
+.q-opcoes .on{background:var(--m);color:var(--v);font-weight:600}
+.peq .rot{font-size:22px}
+.peq .num{font-size:50px;margin-bottom:8px}
+.q-emp{border-top:1px solid var(--b);padding:12px 0}
+.q-emp span{display:block;font-size:22px;color:var(--a)}
+.q-emp b{font-size:26px;font-weight:600}
+.peq .folha.alta{top:36px;bottom:0;display:flex;flex-direction:column;padding:12px 0 8px}
+.peq .folha.alta .q-rola{display:flex;flex-direction:column;justify-content:center;padding:0 24px}
+.peq .folha.alta .q-fixo{background:var(--c)}
+.peq .conf .perg{font-size:25px;margin-top:0;line-height:1.3}
+.peq .conf h3{font-size:46px;margin:12px 0 16px}
+.peq .conf .det{font-size:22px;margin:0}
 </style>
 <body>
 
@@ -378,6 +429,35 @@ body.uma .fila{grid-template-columns:390px}
   <div class="opcoes"><span>até 125</span><span class="on">150 a 160</span><span>250 a 300</span><span>400 ou mais</span></div><span class="botao rodape">Continuar</span></div><figcaption><b>Cilindrada</b>Sugere os intervalos, que você ajusta depois.</figcaption></figure>
 <figure><div class="fone"><div class="status"><span>9:41</span><i>•••</i></div><div class="topo"><div class="marca"><svg><use href="#s"/></svg>garagem</div><span class="rot">3 de 3</span></div><div class="pergunta" style="padding-top:60px"><h2>Como você chama<br>sua moto?</h2><div class="grande" style="font-size:44px">Sua moto<i style="height:40px"></i></div></div>
   <span class="botao rodape" style="bottom:100px">Entrar na garagem</span><span class="pular">Pular</span></div><figcaption><b>Apelido</b>É opcional.</figcaption></figure>
+  </div>
+</section>
+<section class="prancha" id="p5">
+  <div class="cab"><h1>Apagar e descartar</h1><span>garagem · protótipo 5 · dados de exemplo</span></div>
+  <div class="fila">
+<figure><div class="fone"><div class="status"><span>9:41</span><i>•••</i></div><div class="topo"><h2>Gastos</h2></div><div class="veu"></div><div class="folha conf"><i class="pega"></i>
+  <div class="cordao"></div><svg class="peso torto" viewBox="2 47 36 52"><rect x="11" y="47" width="18" height="8" rx="2"/><path d="M6 58h28l4 8-18 33L2 66z"/></svg>
+  <p class="perg">Apagar este abastecimento?</p><h3>R$ 50,00</h3><p class="det">Gasolina, 30 dez, 7,95 L.<br>Sai dos gastos do mês e do consumo.<br>Não dá para desfazer.</p><span class="botao">Apagar</span><span class="nao">Manter</span></div></div><figcaption><b>Apagar</b><br>Anima: a folha sobe em 0,22 s e o peso chega balançando até parar, torto.<br>Gestos: arrastar para baixo, tocar fora ou voltar mantêm o registro.<br>A mesma folha serve a documento, item e foto da nota.</figcaption></figure>
+<figure><div class="fone"><div class="status"><span>9:41</span><i>•••</i></div><div class="topo"><h2>Manutenção</h2><span class="chip">✕</span></div><div class="veu"></div><div class="folha conf"><i class="pega"></i>
+  <div class="cordao"></div><svg class="peso" viewBox="2 47 36 52"><rect x="11" y="47" width="18" height="8" rx="2"/><path d="M6 58h28l4 8-18 33L2 66z"/></svg>
+  <p class="perg">Sair sem salvar?</p><h3>Corrente</h3><p class="det">18.600 km, R$ 35,00 e a foto da nota.<br>O que você preencheu se perde.</p><span class="botao">Descartar</span><span class="nao">Continuar preenchendo</span></div></div><figcaption><b>Descartar</b><br>Anima: a folha sobe em 0,22 s e o peso balança e volta ao prumo.<br>Gestos: arrastar para baixo, tocar fora ou voltar continuam preenchendo.<br>Só aparece se você mudou alguma coisa.</figcaption></figure>
+  </div>
+</section>
+<section class="prancha" id="p6">
+  <div class="cab"><h1>Caber em qualquer tela</h1><span>garagem · protótipo 6 · 360 × 640 com a letra no máximo · dados de exemplo</span></div>
+  <div class="fila">
+<figure><div class="fone peq"><div class="status"><span>9:41</span><i>•••</i></div><div class="q-tela"><div class="topo"><span class="marca"><svg><use href="#s"/></svg></span><span class="chip">Sua moto · 160</span></div>
+  <div class="q-rola q-centro"><p class="q-quando">em 3 dias</p><h3>Lubrificar<br>corrente</h3><p class="q-resto">faltam 180 km<br>você está em 18.420</p>
+    <div class="q-trilho"><div class="p perto"><b>Corrente</b><span>180 km</span></div><div class="p"><b>Óleo</b><span>1.200 km</span></div><div class="p"><b>Filtro</b><span>3.400 km</span></div></div></div>
+  <div class="q-fixo"><span class="botao">Já lubrifiquei</span><span class="nao">Abastecer</span></div></div><div class="nav"><div class="on"><svg><use href="#casa"/></svg>Hoje</div><div><svg><use href="#chave"/></svg>Revisões</div><div class="mais"><b>+</b></div><div><svg><use href="#graf"/></svg>Gastos</div><div><svg><use href="#moto"/></svg>Moto</div></div></div><figcaption><b>Hoje, no aperto</b>Some o desenho do prumo e o fio vira a lista das próximas paradas. Título longo encolhe. O botão fica parado embaixo; o que não couber rola acima dele.<br>Os nomes das abas crescem só até onde cabem.<br>Anima: nada novo.<br>Gestos: arrastar para cima rola.</figcaption></figure>
+<figure><div class="fone peq"><div class="status"><span>9:41</span><i>•••</i></div><div class="q-tela inteira"><div class="topo"><h2>Abastecer</h2><span class="chip">✕</span></div>
+  <div class="q-rola"><div class="q-opcoes"><span class="on">Gasolina</span><span>Aditivada</span><span>Etanol</span></div>
+    <div class="card"><p class="rot">Quanto você pagou</p><p class="num">R$ 50,00</p>
+      <div class="q-emp"><span>Preço do litro</span><b>R$ 6,29</b></div>
+      <div class="q-emp"><span>Litros · calculado</span><b>7,95 L</b></div><div class="q-emp"><span>Km no painel</span><b>18.420</b></div></div></div>
+  <div class="q-fixo q-risco"><span class="botao">Salvar</span></div></div></div><figcaption><b>Formulários, no aperto</b>As três opções viram botões em linhas, o nome do campo vai em cima do valor e Salvar fica sempre à vista.<br>Vale para Abastecer, Manutenção e Outro gasto.<br>Anima: nada novo.<br>Gestos: arrastar rola o formulário; o botão não sai do lugar.</figcaption></figure>
+<figure><div class="fone peq"><div class="status"><span>9:41</span><i>•••</i></div><div class="topo"><h2>Gastos</h2></div><div class="veu"></div><div class="folha conf alta"><i class="pega"></i>
+  <div class="q-rola"><p class="perg">Apagar este abastecimento?</p><h3>R$ 50,00</h3><p class="det">Gasolina, 30 dez, 7,95 L.<br>Sai dos gastos do mês e do consumo.<br>Não dá para desfazer.</p></div>
+  <div class="q-fixo"><span class="botao">Apagar</span><span class="nao">Manter</span></div></div></div><figcaption><b>Confirmar, no aperto</b>O prumo sai quando falta altura. O texto rola e os dois botões continuam na tela.<br>Vale para apagar e para sair sem salvar.<br>Anima: a folha sobe.<br>Gestos: arrastar para baixo, tocar fora ou voltar mantêm.</figcaption></figure>
   </div>
 </section>
 <script>

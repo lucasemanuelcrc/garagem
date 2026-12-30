@@ -23,6 +23,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -42,12 +43,15 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.OffsetMapping
@@ -115,44 +119,56 @@ fun Peso(largura: Dp) {
 }
 
 @Composable
-fun Chip(texto: String, modifier: Modifier = Modifier, aoTocar: () -> Unit) = Box(
-    modifier.heightIn(min = 40.dp).clip(CircleShape).background(cores.cartao).border(1.dp, cores.borda, CircleShape)
-        .clickable(role = Role.Button, onClick = aoTocar).padding(horizontal = 14.dp),
+fun Chip(texto: String, modifier: Modifier = Modifier, descricao: String? = null, aoTocar: () -> Unit) = Box(
+    // O desenho é baixo; o espaço de toque é de 48 por 48.
+    modifier.minimumInteractiveComponentSize().heightIn(min = 40.dp).clip(CircleShape).background(cores.cartao).border(1.dp, cores.borda, CircleShape)
+        .clickable(role = Role.Button, onClick = aoTocar)
+        .then(if (descricao != null) Modifier.semantics { contentDescription = descricao } else Modifier)
+        .padding(horizontal = 14.dp),
     Alignment.Center,
 ) { Texto(texto, 12, peso = FontWeight.SemiBold) }
 
 /** Ação secundária: só o texto, com área de toque folgada. */
 @Composable
 fun Toque(texto: String, modifier: Modifier = Modifier, cor: Color = cores.fraca, aoTocar: () -> Unit) = Box(
-    modifier.heightIn(min = 48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = aoTocar).padding(horizontal = 12.dp),
+    modifier.heightIn(min = 48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = aoTocar).padding(horizontal = 12.dp, vertical = 4.dp),
     Alignment.Center,
-) { Texto(texto, 14, cor) }
+) { Texto(texto, 14, cor, centro = true) }
 
 @Composable
-fun <T> Segmentos(opcoes: List<T>, marcada: T, nome: (T) -> String, aoEscolher: (T) -> Unit) = Row(
-    Modifier.fillMaxWidth().clip(CircleShape).background(cores.cartao).border(1.dp, cores.borda, CircleShape).padding(4.dp),
-) {
-    opcoes.forEach {
-        val sim = it == marcada
-        Box(
-            Modifier.weight(1f).heightIn(min = 40.dp).clip(CircleShape).background(if (sim) cores.menta else Color.Transparent)
-                .selectable(sim, role = Role.RadioButton) { aoEscolher(it) },
-            Alignment.Center,
-        ) { Texto(nome(it), 13, if (sim) cores.verde else cores.fraca, peso = if (sim) FontWeight.SemiBold else FontWeight.Normal) }
+fun <T> Segmentos(opcoes: List<T>, marcada: T, nome: (T) -> String, aoEscolher: (T) -> Unit) = BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val medidor = rememberTextMeasurer()
+    val estilo = letra(13, cores.fraca, FontWeight.SemiBold)
+    val vaga = constraints.maxWidth / opcoes.size - with(LocalDensity.current) { 12.dp.roundToPx() }
+    // Se algum nome não cabe na sua fatia, as opções viram botões em linhas.
+    if (opcoes.any { medidor.measure(nome(it), estilo).size.width > vaga }) {
+        Escolhas(opcoes, marcada, nome, cores.menta, cores.verde, aoEscolher)
+    } else Row(Modifier.fillMaxWidth().clip(CircleShape).background(cores.cartao).border(1.dp, cores.borda, CircleShape).padding(4.dp)) {
+        opcoes.forEach {
+            val sim = it == marcada
+            Box(
+                Modifier.weight(1f).heightIn(min = 48.dp).clip(CircleShape).background(if (sim) cores.menta else Color.Transparent)
+                    .selectable(sim, role = Role.RadioButton) { aoEscolher(it) },
+                Alignment.Center,
+            ) { Texto(nome(it), 13, if (sim) cores.verde else cores.fraca, peso = if (sim) FontWeight.SemiBold else FontWeight.Normal) }
+        }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun <T> Escolhas(opcoes: List<T>, marcada: T, nome: (T) -> String, aoEscolher: (T) -> Unit) =
+fun <T> Escolhas(
+    opcoes: List<T>, marcada: T, nome: (T) -> String,
+    fundoMarcada: Color = cores.tinta, letraMarcada: Color = cores.fundo, aoEscolher: (T) -> Unit,
+) =
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         opcoes.forEach {
             val sim = it == marcada
             Box(
-                Modifier.heightIn(min = 44.dp).clip(CircleShape).background(if (sim) cores.tinta else cores.cartao)
+                Modifier.minimumInteractiveComponentSize().heightIn(min = 44.dp).clip(CircleShape).background(if (sim) fundoMarcada else cores.cartao)
                     .border(1.dp, cores.borda, CircleShape).selectable(sim, role = Role.RadioButton) { aoEscolher(it) }.padding(horizontal = 16.dp),
                 Alignment.Center,
-            ) { Texto(nome(it), 14, if (sim) cores.fundo else cores.tinta) }
+            ) { Texto(nome(it), 14, if (sim) letraMarcada else cores.tinta) }
         }
     }
 
@@ -166,15 +182,31 @@ fun Divisor() = Box(Modifier.fillMaxWidth().height(1.dp).background(cores.borda)
 
 /** Uma linha de lista: título e detalhe à esquerda, valor à direita. */
 @Composable
-fun Linha(titulo: String, detalhe: String = "", valor: String = "", aoTocar: (() -> Unit)? = null) = Row(
-    Modifier.fillMaxWidth().then(if (aoTocar != null) Modifier.clickable(onClick = aoTocar) else Modifier).padding(vertical = 12.dp),
-    verticalAlignment = Alignment.CenterVertically,
-) {
-    Column(Modifier.weight(1f)) {
+fun Linha(titulo: String, detalhe: String = "", valor: String = "", aoTocar: (() -> Unit)? = null) {
+    val moldura = Modifier.fillMaxWidth().then(if (aoTocar != null) Modifier.clickable(onClick = aoTocar) else Modifier).padding(vertical = 12.dp)
+    val textos: @Composable () -> Unit = {
         Texto(titulo, 14, peso = FontWeight.SemiBold)
         if (detalhe.isNotEmpty()) Texto(detalhe, 12, cores.fraca)
     }
-    Texto(valor, 13, modifier = Modifier.padding(start = 10.dp), peso = FontWeight.SemiBold)
+    if (letraGrande()) Column(moldura) {
+        textos()
+        Texto(valor, 13, peso = FontWeight.SemiBold)
+    } else Row(moldura, verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) { textos() }
+        Texto(valor, 13, modifier = Modifier.padding(start = 10.dp), peso = FontWeight.SemiBold)
+    }
+}
+
+/** Números lado a lado; o que não cabe desce para a linha de baixo. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun Numeros(vararg pares: Pair<String, String>) = FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(8.dp)) {
+    pares.forEach { (rotulo, valor) ->
+        Column(Modifier.padding(end = 8.dp)) {
+            Texto(rotulo, 11, cores.fraca)
+            Texto(valor, 18, peso = FontWeight.SemiBold)
+        }
+    }
 }
 
 /** Várias linhas num cartão, separadas por um fio. */
@@ -186,14 +218,18 @@ fun <T> Lista(itens: List<T>, linha: @Composable (T) -> Unit) = Cartao {
     }
 }
 
+/** Com o rótulo em cima, o que se digita alinha à esquerda. */
+private val LocalEmpilhado = compositionLocalOf { false }
+
 /** Uma linha dentro do cartão de registro: rótulo à esquerda, o que se escolhe ou digita à direita. */
 @Composable
 fun Campo(rotulo: String, aoTocar: (() -> Unit)? = null, conteudo: @Composable () -> Unit) {
     Divisor()
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp).then(if (aoTocar != null) Modifier.clickable(onClick = aoTocar) else Modifier),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    val moldura = Modifier.fillMaxWidth().heightIn(min = 52.dp).then(if (aoTocar != null) Modifier.clickable(onClick = aoTocar) else Modifier)
+    if (letraGrande()) Column(moldura.padding(vertical = 8.dp)) {
+        Texto(rotulo, 14, cores.fraca)
+        CompositionLocalProvider(LocalEmpilhado provides true, content = conteudo)
+    } else Row(moldura, verticalAlignment = Alignment.CenterVertically) {
         Texto(rotulo, 14, cores.fraca, Modifier.weight(1f))
         conteudo()
     }
@@ -217,22 +253,31 @@ fun Digitos(
     tamanho: Int = 14, modifier: Modifier = Modifier, maximo: Int = 7,
 ) {
     var substituir by remember { mutableStateOf(false) }
-    BasicTextField(
-        TextFieldValue(valor, TextRange(valor.length)),
-        { novo ->
-            var t = novo.text
-            if (t == valor) return@BasicTextField
-            if (substituir && t.length > valor.length) t = t.removePrefix(valor)
-            substituir = false
-            aoMudar(t.filter { it.isDigit() }.trimStart('0').take(maximo))
-        },
-        modifier.onFocusChanged { substituir = it.isFocused }.semantics { contentDescription = descricao },
-        textStyle = letra(tamanho, cores.tinta, FontWeight.SemiBold).copy(textAlign = if (tamanho > 24) null ?: androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.End),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        visualTransformation = mostrar(formato),
-        cursorBrush = SolidColor(LASER),
-        singleLine = true,
-    )
+    val esquerda = tamanho > 24 || LocalEmpilhado.current
+    val medidor = rememberTextMeasurer()
+    BoxWithConstraints(if (LocalEmpilhado.current) Modifier.fillMaxWidth() else modifier) {
+        // Número grande diminui até caber, em vez de sair da caixa. Medindo a cada passo: com letra
+        // grande o Android não aumenta todos os tamanhos na mesma proporção.
+        val escrito = formato(valor.toLongOrNull() ?: 0)
+        var corpo = tamanho
+        while (corpo > 24 && medidor.measure(escrito, letra(corpo, cores.tinta, FontWeight.SemiBold)).size.width > constraints.maxWidth - 8) corpo -= 2
+        BasicTextField(
+            TextFieldValue(valor, TextRange(valor.length)),
+            { novo ->
+                var t = novo.text
+                if (t == valor) return@BasicTextField
+                if (substituir && t.length > valor.length) t = t.removePrefix(valor)
+                substituir = false
+                aoMudar(t.filter { it.isDigit() }.trimStart('0').take(maximo))
+            },
+            Modifier.fillMaxWidth().onFocusChanged { substituir = it.isFocused }.semantics { contentDescription = descricao },
+            textStyle = letra(corpo, cores.tinta, FontWeight.SemiBold).copy(textAlign = if (esquerda) TextAlign.Start else TextAlign.End),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            visualTransformation = mostrar(formato),
+            cursorBrush = SolidColor(LASER),
+            singleLine = true,
+        )
+    }
 }
 
 @Composable
@@ -240,15 +285,16 @@ fun Escrita(
     valor: String, aoMudar: (String) -> Unit, dica: String, modifier: Modifier = Modifier,
     tamanho: Int = 14, direita: Boolean = false,
 ) {
-    val alinhar = if (direita) androidx.compose.ui.text.style.TextAlign.End else androidx.compose.ui.text.style.TextAlign.Center
+    val empilhado = LocalEmpilhado.current
+    val alinhar = if (empilhado) TextAlign.Start else if (direita) TextAlign.End else TextAlign.Center
     BasicTextField(
-        valor, { aoMudar(it.take(40)) }, modifier.semantics { contentDescription = dica },
+        valor, { aoMudar(it.take(40)) }, (if (empilhado) Modifier.fillMaxWidth() else modifier).semantics { contentDescription = dica },
         textStyle = letra(tamanho, cores.tinta, FontWeight.SemiBold).copy(textAlign = alinhar),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         cursorBrush = SolidColor(LASER),
         singleLine = true,
         decorationBox = { campo ->
-            Box(contentAlignment = if (direita) Alignment.CenterEnd else Alignment.Center) {
+            Box(contentAlignment = if (empilhado) Alignment.CenterStart else if (direita) Alignment.CenterEnd else Alignment.Center) {
                 if (valor.isEmpty()) Texto(dica, tamanho, cores.fraca)
                 campo()
             }
@@ -257,8 +303,8 @@ fun Escrita(
 }
 
 @Composable
-fun Chave(ligada: Boolean, aoMudar: (Boolean) -> Unit) = Switch(
-    ligada, aoMudar,
+fun Chave(ligada: Boolean, nome: String, aoMudar: (Boolean) -> Unit) = Switch(
+    ligada, aoMudar, Modifier.semantics { contentDescription = nome },
     colors = SwitchDefaults.colors(checkedTrackColor = LASER, checkedThumbColor = Color.White),
 )
 
@@ -276,12 +322,12 @@ fun CampoData(rotulo: String, dia: Long, futuro: Boolean = false, aoMudar: (Long
 
 /** O teclado numérico das telas de uma pergunta só. */
 @Composable
-fun Teclado(valor: String, aoMudar: (String) -> Unit) = Column(Modifier.fillMaxWidth()) {
+fun Teclado(valor: String, altura: Dp = 56.dp, aoMudar: (String) -> Unit) = Column(Modifier.fillMaxWidth()) {
     listOf("123", "456", "789", " 0⌫").forEach { linha ->
         Row {
             linha.forEach { tecla ->
                 Box(
-                    Modifier.weight(1f).height(56.dp).clip(CircleShape).then(
+                    Modifier.weight(1f).height(altura).clip(CircleShape).then(
                         if (tecla == ' ') Modifier else Modifier.clickable(role = Role.Button) {
                             aoMudar(if (tecla == '⌫') valor.dropLast(1) else (valor + tecla).trimStart('0').take(7))
                         }.semantics { if (tecla == '⌫') contentDescription = "Apagar" },
@@ -295,7 +341,12 @@ fun Teclado(valor: String, aoMudar: (String) -> Unit) = Column(Modifier.fillMaxW
 
 /** A folha que sobe de baixo. Com algo a perder, fechar pergunta antes. */
 @Composable
-fun Folha(aoFechar: () -> Unit, perda: Perda? = null, conteudo: @Composable ColumnScope.() -> Unit) {
+fun Folha(
+    aoFechar: () -> Unit, perda: Perda? = null,
+    /** Fica parado embaixo enquanto o resto rola. */
+    rodape: (@Composable ColumnScope.() -> Unit)? = null,
+    conteudo: @Composable ColumnScope.() -> Unit,
+) {
     val estado = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val escopo = rememberCoroutineScope()
     val atual by rememberUpdatedState(perda)
@@ -305,7 +356,11 @@ fun Folha(aoFechar: () -> Unit, perda: Perda? = null, conteudo: @Composable Colu
         { if (atual == null) aoFechar() else { saindo = true; escopo.launch { estado.show() } } },
         sheetState = estado, containerColor = cores.cartao,
     ) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp), content = conteudo)
+        Column(
+            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = if (rodape == null) 24.dp else 0.dp),
+            content = conteudo,
+        )
+        if (rodape != null) Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, content = rodape)
         if (saindo) perda?.let { Descartar(it, { saindo = false }, aoFechar) }
     }
 }
@@ -333,17 +388,22 @@ fun Descartar(perda: Perda, continuar: () -> Unit, descartar: () -> Unit) = Conf
 fun Confirmar(
     pergunta: String, nome: String, detalhe: String, sim: String, nao: String,
     torto: Boolean = true, aoFechar: () -> Unit, aoConfirmar: () -> Unit,
-) = Folha(aoFechar) {
+) = Folha(aoFechar, rodape = {
+    Botao(sim, aoTocar = aoConfirmar)
+    Toque(nao, aoTocar = aoFechar)
+}) {
+    // O prumo é enfeite: sem altura para ele, sai.
+    val folga = alturaUtil() >= 440
     val angulo = remember { Animatable(if (torto) -18f else 22f) }
     LaunchedEffect(Unit) { angulo.animateTo(if (torto) 14f else 0f, spring(dampingRatio = 0.2f, stiffness = 60f)) }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.width(2.dp).height(30.dp).background(LASER))
-        Box(Modifier.graphicsLayer { rotationZ = angulo.value; transformOrigin = TransformOrigin(0.5f, 0f) }) { Peso(52.dp) }
+        if (folga) {
+            Box(Modifier.width(2.dp).height(30.dp).background(LASER))
+            Box(Modifier.graphicsLayer { rotationZ = angulo.value; transformOrigin = TransformOrigin(0.5f, 0f) }) { Peso(52.dp) }
+        }
         Texto(pergunta, 15, cores.fraca, Modifier.padding(top = 18.dp), centro = true)
-        Texto(nome, 30, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp), peso = FontWeight.SemiBold, centro = true)
+        Texto(nome, 30, modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 10.dp), peso = FontWeight.SemiBold, centro = true, encolhe = true)
         Texto(detalhe, 13, cores.fraca, Modifier.padding(bottom = 22.dp), centro = true)
-        Botao(sim, aoTocar = aoConfirmar)
-        Toque(nao, aoTocar = aoFechar)
     }
 }
 
@@ -352,17 +412,23 @@ fun Confirmar(
 fun Cabecalho(titulo: String, botao: String, aoTocar: () -> Unit) = Row(
     Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
-    Texto(titulo, 26, modifier = Modifier.weight(1f), peso = FontWeight.SemiBold)
-    Chip(botao, aoTocar = aoTocar)
+    Texto(titulo, 26, modifier = Modifier.weight(1f).padding(end = 8.dp), peso = FontWeight.SemiBold, encolhe = true)
+    Chip(botao, descricao = if (botao == "✕") "Fechar" else null, aoTocar = aoTocar)
 }
 
 /** Tela que rola, com a margem lateral e o espaço entre os blocos. */
 @Composable
-fun Pagina(conteudo: @Composable ColumnScope.() -> Unit) = Column(
-    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 20.dp).padding(bottom = 24.dp),
-    verticalArrangement = Arrangement.spacedBy(12.dp),
-    content = conteudo,
-)
+fun Pagina(rodape: (@Composable () -> Unit)? = null, conteudo: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    Column(
+        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        content = conteudo,
+    )
+    if (rodape != null) {
+        Divisor()
+        Box(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) { rodape() }
+    }
+}
 
 /** Foto guardada no aparelho, reduzida para a tela. */
 @Composable

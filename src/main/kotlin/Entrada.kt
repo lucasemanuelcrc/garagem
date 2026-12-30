@@ -4,8 +4,10 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -31,19 +33,22 @@ fun Entrada(aoTerminar: (Moto) -> Unit) {
         aoTerminar(Moto(apelido = apelido.trim().ifEmpty { "Sua moto" }, cilindrada = cilindrada, km = km.toIntOrNull() ?: 0, kmDia = hoje, desde = hoje))
     }
 
+    // Com pouca altura, os respiros e as teclas encolhem para o número digitado continuar à vista.
+    val curto = alturaUtil() < 520
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 24.dp).padding(bottom = 16.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = 16.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Marca()
-            Texto("${passo + 1} de 3", 13, cores.fraca)
-        }
-        Texto(
-            listOf("Quantos km tem\nno painel?", "Qual é a\ncilindrada?", "Como você chama\nsua moto?")[passo], 28,
-            modifier = Modifier.fillMaxWidth().padding(top = 40.dp), peso = FontWeight.SemiBold, centro = true,
-        )
-        Column(Modifier.weight(1f).fillMaxWidth().padding(top = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        // A pergunta e a resposta rolam; o botão e o teclado ficam parados embaixo.
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.fillMaxWidth().padding(top = if (curto) 8.dp else 16.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Marca()
+                Texto("${passo + 1} de 3", 13, cores.fraca)
+            }
+            Texto(
+                listOf("Quantos km tem\nno painel?", "Qual é a\ncilindrada?", "Como você chama\nsua moto?")[passo], 28,
+                modifier = Modifier.fillMaxWidth().padding(top = if (curto) 8.dp else 40.dp, bottom = if (curto) 4.dp else 32.dp), peso = FontWeight.SemiBold, centro = true, encolhe = true,
+            )
             when (passo) {
                 0 -> {
-                    Texto(numero(km.toIntOrNull() ?: 0), 64, peso = FontWeight.SemiBold)
+                    Texto(numero(km.toIntOrNull() ?: 0), 64, peso = FontWeight.SemiBold, encolhe = true)
                     Texto("km", 13, cores.fraca)
                 }
                 1 -> Cilindrada.entries.forEach {
@@ -61,7 +66,7 @@ fun Entrada(aoTerminar: (Moto) -> Unit) {
         when (passo) {
             0 -> {
                 Botao("Continuar", ativo = km.isNotEmpty()) { passo = 1 }
-                Teclado(km) { km = it }
+                Teclado(km, if (curto) 48.dp else 56.dp) { km = it }
             }
             1 -> Botao("Continuar") { passo = 2 }
             else -> {
