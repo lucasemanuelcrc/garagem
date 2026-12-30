@@ -396,15 +396,17 @@ fun mudou(vararg campos: Any?): Boolean {
 fun Descartar(perda: Perda, continuar: () -> Unit, descartar: () -> Unit) = Confirmar(
     "Sair sem salvar?", perda.nome,
     listOf(juntar(perda.partes.filterNotNull()), "O que você preencheu se perde.").filter { it.isNotEmpty() }.joinToString("\n"),
-    "Descartar", "Continuar preenchendo", torto = false, continuar, descartar,
+    "Descartar", "Continuar preenchendo", torto = false, continuar, aoConfirmar = descartar,
 )
 
 /** A folha de confirmar: o prumo balança até parar, torto quando algo vai ser apagado. */
 @Composable
 fun Confirmar(
     pergunta: String, nome: String, detalhe: String, sim: String, nao: String,
-    torto: Boolean = true, aoFechar: () -> Unit, aoConfirmar: () -> Unit,
-) = Folha(aoFechar, rodape = {
+    torto: Boolean = true, aoFechar: () -> Unit,
+    /** Tocar fora ou arrastar; só difere quando o "não" também muda alguma coisa. */
+    aoDispensar: () -> Unit = aoFechar, aoConfirmar: () -> Unit,
+) = Folha(aoDispensar, rodape = {
     Botao(sim, aoTocar = aoConfirmar)
     Toque(nao, aoTocar = aoFechar)
 }) {

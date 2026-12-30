@@ -44,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -96,6 +98,12 @@ class MainActivity : ComponentActivity() {
     private var estado by mutableStateOf<Estado?>(null)
     private var aberta by mutableStateOf<Aberta?>(null)
     private var preenchido = false
+    private var voltas by mutableIntStateOf(0)
+
+    override fun onStart() {
+        super.onStart()
+        voltas++
+    }
 
     /** Faz a mudança no banco, lê de novo e leva a novidade ao widget. [depois] diz se a mudança foi gravada. */
     private fun mudar(depois: (Boolean) -> Unit = {}, o: Banco.() -> Unit) {
@@ -141,6 +149,7 @@ class MainActivity : ComponentActivity() {
         preenchido = savedInstanceState?.getBoolean(PREENCHIDO) == true
         aberta = telaDe(if (savedInstanceState == null) intent.getStringExtra(IR) else savedInstanceState.getString(ABERTA))
         Preferencias.ler(this)
+        Nuvem.ligar(applicationContext)
         enableEdgeToEdge()
         Lembretes.agendar(this)
         // Só ao abrir do zero: quem vem de um aviso, do widget ou volta a um formulário vai direto.
@@ -148,8 +157,18 @@ class MainActivity : ComponentActivity() {
         setContent {
             Tema {
                 var abrindo by rememberSaveable { mutableStateOf(doZero) }
+                // A cópia na nuvem acompanha: ao entrar, ao voltar e a cada mudança. Sem internet, tenta de novo.
+                LaunchedEffect(Unit) {
+                    snapshotFlow { Triple(Nuvem.conta?.uid, voltas, estado) }.conflate().collect {
+                        do {
+                            if (Nuvem.sincronizar(applicationContext)) mudar {}
+                            delay(if (Nuvem.situacao == NAO_SUBIU) 30_000 else 3_000)
+                        } while (Nuvem.situacao == NAO_SUBIU)
+                    }
+                }
                 Box(Modifier.fillMaxSize().background(cores.fundo)) {
                     estado?.let { App(it) }
+                    if (!abrindo) Nuvem.pergunta?.let { q -> FolhaNuvem(q) { mudar {} } }
                     if (abrindo) Abertura { abrindo = false }
                 }
             }
@@ -158,9 +177,16 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun App(e: Estado) {
-        val moto = e.moto ?: return Entrada { nova ->
-            mudar { comecar(nova) }
-            aberta = Aberta.Apresentacao(deAjustes = false)
+        val moto = e.moto ?: run {
+            var convidado by rememberSaveable { mutableStateOf(Preferencias.convidou(this)) }
+            if (Nuvem.ligada && !convidado) TelaEntrar {
+                Preferencias.convidar(this)
+                convidado = true
+            } else Entrada { nova ->
+                mudar { comecar(nova) }
+                aberta = Aberta.Apresentacao(deAjustes = false)
+            }
+            return
         }
         var aba by rememberSaveable { mutableStateOf(Aba.HOJE) }
         var mais by remember { mutableStateOf(false) }

@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
 private val PERGUNTAS = listOf(
     "Como o app sabe a data?" to "Pelo seu ritmo: quantos km você roda por dia, contado nos abastecimentos e nas atualizações de km. Aparece depois de uma semana de uso.",
     "Errei um valor. E agora?" to "Toque no registro, em Gastos, na aba Moto ou em Revisões, Feitas. Dá para corrigir ou apagar.",
-    "Onde ficam meus dados?" to "Neste celular, e no backup do Android se ele estiver ligado. Em Ajustes, Guardar uma cópia gera um arquivo com tudo e as fotos.",
+    "Onde ficam meus dados?" to "Neste celular, e no backup do Android se ele estiver ligado. Se você entrar com o Google, os registros também ficam na nuvem, sem as fotos. Em Ajustes, Guardar uma cópia gera um arquivo com tudo e as fotos.",
     "Como funciona o widget?" to "Mostra a próxima parada na tela inicial, com atalhos para abastecer e atualizar o km. Ponha em Ajustes, Pôr o widget na tela inicial.",
     "Os intervalos servem para a minha moto?" to "São um ponto de partida pela cilindrada. Confira no manual e ajuste em Revisões, tocando no item.",
     "Como mostro o histórico na venda?" to "Na aba Moto, Gerar dossiê em PDF: cada serviço, com km, valor e nota.",

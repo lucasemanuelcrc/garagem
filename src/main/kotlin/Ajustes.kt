@@ -58,6 +58,10 @@ object Preferencias {
     fun avisaKm(c: Context) = de(c).getBoolean(KM, true)
     fun avisarVence(c: Context, sim: Boolean) = de(c).edit().putBoolean(VENCE, sim).apply()
     fun avisarKm(c: Context, sim: Boolean) = de(c).edit().putBoolean(KM, sim).apply()
+
+    /** A tela de entrar com o Google já foi respondida. */
+    fun convidou(c: Context) = de(c).getBoolean("convite", false)
+    fun convidar(c: Context) = de(c).edit().putBoolean("convite", true).apply()
 }
 
 /** Uma chave por lembrete. Ligar é o que pede a permissão. */
@@ -159,7 +163,7 @@ private fun Arquivo(e: Estado, acoes: Acoes) {
         val fotos = temporaria.listFiles()?.size ?: 0
         Confirmar(
             "Trocar tudo pela cópia?", comAno(dia),
-            "${resumoDaCopia(copia.estado)}${if (fotos > 0) " " + quantos(fotos, "foto", "fotos") + "." else ""}\nO que está no app agora sai.\nNão dá para desfazer.",
+            "${resumoDaCopia(copia.estado)}${if (fotos > 0) " " + quantos(fotos, "foto", "fotos") + "." else ""}\nO que está no app agora sai${if (Nuvem.conta != null) ", e a cópia na nuvem passa a ser esta" else ""}.\nNão dá para desfazer.",
             "Trazer a cópia", "Manter o que tenho", torto = false, aoFechar = { escolhido = null },
         ) {
             escolhido = null
@@ -179,6 +183,10 @@ fun TelaAjustes(e: Estado, acoes: Acoes, fechar: () -> Unit) {
     Box(Modifier.navigationBarsPadding()) {
         Pagina {
             Cabecalho("Ajustes", "✕", aoTocar = fechar)
+            if (Nuvem.ligada) {
+                Grupo("Conta")
+                CartaoConta { acoes.mudar {} }
+            }
             Grupo("Aparência")
             Segmentos(listOf(0, 1, 2), Preferencias.tema, { listOf("Claro", "Escuro", "Do celular")[it] }) { Preferencias.escolherTema(c, it) }
             Grupo("Lembretes")
