@@ -11,6 +11,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Upsert
 import java.io.File
+import java.util.concurrent.Callable
 
 enum class Cilindrada(val rotulo: String, val curto: String) {
     PEQUENA("até 125", "125"), MEDIA("150 a 160", "160"), GRANDE("250 a 300", "300"), MAIOR("400 ou mais", "400+")
@@ -80,7 +81,7 @@ interface Consultas {
 
     @Upsert fun salvar(m: Moto)
     @Upsert fun salvar(i: Item)
-    @Upsert fun salvar(r: Registro)
+    @Upsert fun salvar(r: Registro): Long
     @Upsert fun salvar(d: Documento)
     @Delete fun apagar(i: Item)
     @Delete fun apagar(r: Registro)
@@ -115,5 +116,18 @@ fun Banco.registrar(r: Registro, hoje: Long) = runInTransaction {
     val m = c.moto() ?: return@runInTransaction
     if (r.km != null && r.km > m.km) c.salvar(m.copy(km = r.km, kmDia = hoje))
 }
+
+/** "Já fiz" num toque: hoje, no km atual, sem valor. Nulo quando já estava anotado. */
+fun Banco.anotarFeito(itemId: Long, hoje: Long): Registro? = runInTransaction(Callable {
+    // Ler e gravar numa transação só: dois toques não passam juntos pela conferência.
+    val e = ler()
+    val item = e.itens.firstOrNull { it.id == itemId }
+    val moto = e.moto
+    if (item == null || moto == null || jaAnotado(e.registros, item.id, hoje, moto.km)) null
+    else {
+        val r = Registro(tipo = Tipo.SERVICO, dia = hoje, km = moto.km, valor = 0, nome = item.nome, itemId = item.id)
+        r.copy(id = consultas().salvar(r))
+    }
+})
 
 fun pastaDeFotos(c: Context) = File(c.filesDir, "fotos").apply { mkdirs() }

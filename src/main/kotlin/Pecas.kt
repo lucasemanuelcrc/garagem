@@ -4,6 +4,12 @@ package app.prumo.garagem
 
 import android.app.DatePickerDialog
 import android.graphics.BitmapFactory
+import android.view.HapticFeedbackConstants
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
@@ -119,14 +125,17 @@ fun Peso(largura: Dp) {
 }
 
 @Composable
-fun Chip(texto: String, modifier: Modifier = Modifier, descricao: String? = null, aoTocar: () -> Unit) = Box(
-    // O desenho é baixo; o espaço de toque é de 48 por 48.
-    modifier.minimumInteractiveComponentSize().heightIn(min = 40.dp).clip(CircleShape).background(cores.cartao).border(1.dp, cores.borda, CircleShape)
-        .clickable(role = Role.Button, onClick = aoTocar)
-        .then(if (descricao != null) Modifier.semantics { contentDescription = descricao } else Modifier)
-        .padding(horizontal = 14.dp),
-    Alignment.Center,
-) { Texto(texto, 12, peso = FontWeight.SemiBold) }
+fun Chip(texto: String, modifier: Modifier = Modifier, descricao: String? = null, aoTocar: () -> Unit) {
+    val toque = remember { MutableInteractionSource() }
+    Box(
+        // O desenho é baixo; o espaço de toque é de 48 por 48.
+        modifier.minimumInteractiveComponentSize().encolher(toque).heightIn(min = 40.dp).clip(CircleShape).background(cores.cartao).border(1.dp, cores.borda, CircleShape)
+            .clickable(toque, LocalIndication.current, role = Role.Button, onClick = aoTocar)
+            .then(if (descricao != null) Modifier.semantics { contentDescription = descricao } else Modifier)
+            .padding(horizontal = 14.dp),
+        Alignment.Center,
+    ) { Texto(texto, 12, peso = FontWeight.SemiBold) }
+}
 
 /** Ação secundária: só o texto, com área de toque folgada. */
 @Composable
@@ -146,8 +155,9 @@ fun <T> Segmentos(opcoes: List<T>, marcada: T, nome: (T) -> String, aoEscolher: 
     } else Row(Modifier.fillMaxWidth().clip(CircleShape).background(cores.cartao).border(1.dp, cores.borda, CircleShape).padding(4.dp)) {
         opcoes.forEach {
             val sim = it == marcada
+            val fundo by animateColorAsState(if (sim) cores.menta else Color.Transparent, tween(150), label = "opção")
             Box(
-                Modifier.weight(1f).heightIn(min = 48.dp).clip(CircleShape).background(if (sim) cores.menta else Color.Transparent)
+                Modifier.weight(1f).heightIn(min = 48.dp).clip(CircleShape).background(fundo)
                     .selectable(sim, role = Role.RadioButton) { aoEscolher(it) },
                 Alignment.Center,
             ) { Texto(nome(it), 13, if (sim) cores.verde else cores.fraca, peso = if (sim) FontWeight.SemiBold else FontWeight.Normal) }
@@ -164,8 +174,9 @@ fun <T> Escolhas(
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         opcoes.forEach {
             val sim = it == marcada
+            val fundo by animateColorAsState(if (sim) fundoMarcada else cores.cartao, tween(150), label = "opção")
             Box(
-                Modifier.minimumInteractiveComponentSize().heightIn(min = 44.dp).clip(CircleShape).background(if (sim) fundoMarcada else cores.cartao)
+                Modifier.minimumInteractiveComponentSize().heightIn(min = 44.dp).clip(CircleShape).background(fundo)
                     .border(1.dp, cores.borda, CircleShape).selectable(sim, role = Role.RadioButton) { aoEscolher(it) }.padding(horizontal = 16.dp),
                 Alignment.Center,
             ) { Texto(nome(it), 14, if (sim) letraMarcada else cores.tinta) }
@@ -323,12 +334,14 @@ fun CampoData(rotulo: String, dia: Long, futuro: Boolean = false, aoMudar: (Long
 /** O teclado numérico das telas de uma pergunta só. */
 @Composable
 fun Teclado(valor: String, altura: Dp = 56.dp, aoMudar: (String) -> Unit) = Column(Modifier.fillMaxWidth()) {
+    val tela = LocalView.current
     listOf("123", "456", "789", " 0⌫").forEach { linha ->
         Row {
             linha.forEach { tecla ->
                 Box(
                     Modifier.weight(1f).height(altura).clip(CircleShape).then(
                         if (tecla == ' ') Modifier else Modifier.clickable(role = Role.Button) {
+                            tela.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                             aoMudar(if (tecla == '⌫') valor.dropLast(1) else (valor + tecla).trimStart('0').take(7))
                         }.semantics { if (tecla == '⌫') contentDescription = "Apagar" },
                     ),

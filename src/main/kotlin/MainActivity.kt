@@ -10,6 +10,14 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -128,10 +136,14 @@ class MainActivity : ComponentActivity() {
         aberta = telaDe(if (savedInstanceState == null) intent.getStringExtra(IR) else savedInstanceState.getString(ABERTA))
         enableEdgeToEdge(SystemBarStyle.auto(TRANSPARENT, TRANSPARENT), SystemBarStyle.auto(TRANSPARENT, TRANSPARENT))
         Lembretes.agendar(this)
+        // Só ao abrir do zero: quem vem de um aviso, do widget ou volta a um formulário vai direto.
+        val doZero = savedInstanceState == null && intent.getStringExtra(IR) == null
         setContent {
             Tema {
+                var abrindo by rememberSaveable { mutableStateOf(doZero) }
                 Box(Modifier.fillMaxSize().background(cores.fundo)) {
                     estado?.let { App(it) }
+                    if (abrindo) Abertura { abrindo = false }
                 }
             }
         }
@@ -150,34 +162,44 @@ class MainActivity : ComponentActivity() {
         val guardado = rememberSaveableStateHolder()
         val acoes = Acoes({ o -> mudar(o = o) }, { o, depois -> mudar(depois, o) }, { preenchido = it }) { aberta = it }
 
-        aberta?.let { tela ->
-            BackHandler { aberta = null }
+        BackHandler(aberta == null && aba != Aba.HOJE) { aba = Aba.HOJE }
+        BackHandler(aberta != null) { aberta = null }
+        AnimatedContent(
+            aberta,
+            transitionSpec = {
+                (fadeIn(tween(PASSO)) + slideInVertically(tween(PASSO)) { if (targetState != null) it / 16 else 0 }) togetherWith fadeOut(tween(PASSO))
+            },
+            // Chaves em texto: não mudam quando o Android recria o app, e o que foi preenchido volta.
+            contentKey = { it?.codigo() ?: "abas" },
+            label = "tela",
+        ) { tela ->
             val fechar = { aberta = null }
             when (tela) {
                 Aberta.Abastecer -> TelaAbastecer(e, moto, acoes, fechar)
                 is Aberta.Manutencao -> TelaManutencao(e, moto, tela.itemId, acoes, fechar)
                 Aberta.Gasto -> TelaGasto(acoes, fechar)
                 Aberta.Km -> TelaKm(moto, acoes, fechar)
-            }
-            return
-        }
-        BackHandler(aba != Aba.HOJE) { aba = Aba.HOJE }
-        Column(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f)) {
-                // A chave é o nome: o hash de um enum muda a cada processo, e o guardado se perderia.
-                guardado.SaveableStateProvider(aba.name) {
-                    when (aba) {
-                        Aba.HOJE -> Hoje(e, moto, acoes)
-                        Aba.REVISOES -> Revisoes(e, acoes)
-                        Aba.GASTOS -> Gastos(e, acoes)
-                        Aba.MOTO -> TelaMoto(e, moto, acoes)
+                null -> Column(Modifier.fillMaxSize()) {
+                    AnimatedContent(
+                        aba, Modifier.weight(1f), transitionSpec = { fadeIn(tween(PASSO)) togetherWith fadeOut(tween(PASSO)) },
+                        // A chave é o nome: o hash de um enum muda a cada processo, e o guardado se perderia.
+                        contentKey = { it.name }, label = "aba",
+                    ) { vista ->
+                        guardado.SaveableStateProvider(vista.name) {
+                            when (vista) {
+                                Aba.HOJE -> Hoje(e, moto, acoes)
+                                Aba.REVISOES -> Revisoes(e, acoes)
+                                Aba.GASTOS -> Gastos(e, acoes)
+                                Aba.MOTO -> TelaMoto(e, moto, acoes)
+                            }
+                        }
+                    }
+                    // Os nomes das abas crescem só até onde cabem num quinto da tela.
+                    val d = LocalDensity.current
+                    CompositionLocalProvider(LocalDensity provides Density(d.density, minOf(d.fontScale, 1.3f))) {
+                        Barra(aba, { aba = it }) { mais = true }
                     }
                 }
-            }
-            // Os nomes das abas crescem só até onde cabem num quinto da tela.
-            val d = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(d.density, minOf(d.fontScale, 1.3f))) {
-                Barra(aba, { aba = it }) { mais = true }
             }
         }
         if (mais) Folha({ mais = false }) {
@@ -250,9 +272,10 @@ private fun Barra(aba: Aba, trocar: (Aba) -> Unit, mais: () -> Unit) = Row(
     item(Aba.HOJE)
     item(Aba.REVISOES)
     Box(Modifier.weight(1f), Alignment.Center) {
+        val toque = remember { MutableInteractionSource() }
         Box(
-            Modifier.size(54.dp).clip(CircleShape).background(if (cores.escuro) LASER else cores.tinta)
-                .clickable(role = Role.Button, onClick = mais).semantics { contentDescription = "Registrar" },
+            Modifier.encolher(toque).size(54.dp).clip(CircleShape).background(if (cores.escuro) LASER else cores.tinta)
+                .clickable(toque, LocalIndication.current, role = Role.Button, onClick = mais).semantics { contentDescription = "Registrar" },
             Alignment.Center,
         ) { Traco("M12 5v14M5 12h14", if (cores.escuro) TINTA else Color.White, 24.dp, 2f) }
     }

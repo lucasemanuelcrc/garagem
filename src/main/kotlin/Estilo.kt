@@ -3,6 +3,10 @@
 package app.prumo.garagem
 
 import android.os.SystemClock
+import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -119,12 +123,15 @@ fun Botao(texto: String, modifier: Modifier = Modifier, ativo: Boolean = true, a
     val fundo = if (!ativo) c.borda else if (c.escuro) LASER else c.tinta
     // Dois toques seguidos contam como um: nada é gravado em dobro.
     var ultimo by remember { mutableLongStateOf(0L) }
+    val toque = remember { MutableInteractionSource() }
+    val tela = LocalView.current
     Box(
-        modifier.fillMaxWidth().heightIn(min = 60.dp).clip(CircleShape).background(fundo)
-            .clickable(enabled = ativo, role = Role.Button) {
+        modifier.fillMaxWidth().encolher(toque).heightIn(min = 60.dp).clip(CircleShape).background(fundo)
+            .clickable(toque, LocalIndication.current, enabled = ativo, role = Role.Button) {
                 val agora = SystemClock.elapsedRealtime()
                 if (agora - ultimo > 600) {
                     ultimo = agora
+                    tela.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                     aoTocar()
                 }
             }.padding(horizontal = 20.dp, vertical = 10.dp),

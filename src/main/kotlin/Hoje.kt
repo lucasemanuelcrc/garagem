@@ -1,6 +1,23 @@
 package app.prumo.garagem
 
+import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -40,6 +57,16 @@ fun Hoje(e: Estado, moto: Moto, acoes: Acoes) {
     var editar by rememberSaveable { mutableStateOf(false) }
     val lista = proximas(e, LocalDate.now())
     val p = lista.firstOrNull()
+    // O registro feito num toque, enquanto dá para desfazer.
+    var anotado by rememberSaveable { mutableStateOf<Long?>(null) }
+    val c = LocalContext.current
+    val leitor = LocalAccessibilityManager.current
+    LaunchedEffect(anotado) {
+        if (anotado == null) return@LaunchedEffect
+        // Quem usa leitor de tela ganha o tempo que o sistema pedir.
+        delay(leitor?.calculateRecommendedTimeoutMillis(6000, containsIcons = false, containsText = true, containsControls = true) ?: 6000)
+        anotado = null
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val escala = LocalDensity.current.fontScale
         // Sem altura para o desenho, o prumo sai e o fio vira a lista das próximas paradas.
@@ -69,7 +96,26 @@ fun Hoje(e: Estado, moto: Moto, acoes: Acoes) {
             }
             // O botão principal não sai do lugar.
             Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = if (apertado) 8.dp else 0.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                if (p != null) Botao(if (p.conferir) "Informar" else jaFiz(p.item.acao)) { acoes.abrir(Aberta.Manutencao(p.item.id)) }
+                val feito = e.registros.firstOrNull { it.id == anotado }
+                AnimatedVisibility(feito != null, enter = fadeIn(tween(PASSO)) + slideInVertically(tween(PASSO)) { it / 2 }, exit = fadeOut(tween(PASSO))) {
+                    feito?.let { r ->
+                        Desfazer(if (r.nome == "Corrente") "Corrente anotada" else "Anotado: ${r.nome}", { anotado = null }) {
+                            anotado = null
+                            acoes.mudar { consultas().apagar(r) }
+                        }
+                    }
+                }
+                if (p != null) Botao(if (p.conferir) "Informar" else jaFiz(p.item.acao)) {
+                    // Lubrificar não tem valor nem nota: um toque basta. Troca abre o formulário.
+                    if (p.conferir || !p.item.acao.startsWith("Lubrificar")) acoes.abrir(Aberta.Manutencao(p.item.id))
+                    else {
+                        var novo: Registro? = null
+                        acoes.gravar({ novo = anotarFeito(p.item.id, LocalDate.now().toEpochDay()) }) { gravou ->
+                            if (gravou && novo == null) Toast.makeText(c, "Já anotado hoje.", Toast.LENGTH_SHORT).show()
+                            anotado = novo?.id
+                        }
+                    }
+                }
                 Toque("Abastecer") { acoes.abrir(Aberta.Abastecer) }
             }
         }
@@ -84,6 +130,23 @@ private fun Topo(moto: Moto, apertado: Boolean, aoEditar: () -> Unit) = Row(
 ) {
     if (apertado) Simbolo(36.dp) else Marca()
     Chip("${moto.apelido.take(12)} · ${moto.cilindrada.curto}", aoTocar = aoEditar)
+}
+
+/** "Anotado", com o caminho de volta. Arrastar para o lado dispensa. */
+@Composable
+private fun Desfazer(texto: String, dispensar: () -> Unit, desfazer: () -> Unit) {
+    var arrasto by remember { mutableFloatStateOf(0f) }
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 12.dp).offset { IntOffset(arrasto.toInt(), 0) }
+            .clip(RoundedCornerShape(18.dp)).background(cores.cartao).border(1.dp, cores.borda, RoundedCornerShape(18.dp))
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(onDragEnd = { if (abs(arrasto) > size.width / 4) dispensar() else arrasto = 0f }) { _, d -> arrasto += d }
+            }.padding(start = 18.dp, end = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Texto(texto, 14, modifier = Modifier.weight(1f).padding(vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite })
+        Toque("Desfazer", cor = cores.verde, aoTocar = desfazer)
+    }
 }
 
 /** Quando, o quê e quanto falta. */
@@ -105,13 +168,15 @@ private fun Resposta(p: Proxima?, moto: Moto, apertado: Boolean, abrirKm: () -> 
         if (p.conferir) "Conferir\n${p.item.nome.lowercase()}" else p.item.acao, 36,
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), peso = FontWeight.SemiBold, centro = true, encolhe = true,
     )
+    val falta = rolando(p.faltaKm?.toLong() ?: 0).toInt()
+    val km = rolando(moto.km.toLong()).toInt()
     val resto = when {
         p.conferir -> "quando foi a última vez?"
         p.faltaKm == null -> "pelo prazo"
-        p.faltaKm <= 0 -> "passou ${numero(abs(p.faltaKm))} km"
-        else -> "faltam ${numero(p.faltaKm)} km"
+        p.faltaKm <= 0 -> "passou ${numero(abs(falta))} km"
+        else -> "faltam ${numero(falta)} km"
     }
-    Toque("$resto${if (apertado) "\n" else " · "}você está em ${numero(moto.km)}", aoTocar = abrirKm)
+    Toque("$resto${if (apertado) "\n" else " · "}você está em ${numero(km)}", aoTocar = abrirKm)
 }
 
 /** As três próximas paradas, num fio. */

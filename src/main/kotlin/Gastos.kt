@@ -61,7 +61,7 @@ fun Gastos(e: Estado, acoes: Acoes) {
         }
         Cartao {
             Texto("Sua moto custou no mês", 12, cores.fraca)
-            Texto(reais(m.total), 40, modifier = Modifier.padding(bottom = 10.dp), peso = FontWeight.SemiBold, encolhe = true)
+            Texto(reais(rolando(m.total)), 40, modifier = Modifier.padding(bottom = 10.dp), peso = FontWeight.SemiBold, encolhe = true)
             Numeros(
                 "por km" to (m.porKm?.let { reais(Math.round(it)) } ?: "—"),
                 "rodados" to "${numero(m.km)} km",
