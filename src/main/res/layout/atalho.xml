@@ -1,0 +1,19 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/atalho"
+    android:gravity="center_vertical"
+    android:orientation="vertical"
+    android:padding="16dp">
+    <TextView android:id="@+id/moto" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:text="garagem" android:textColor="#C3D0C9" android:textSize="12sp" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+        <TextView android:id="@+id/titulo" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:ellipsize="end" android:fontFamily="@font/sora" android:maxLines="1" android:text="Corrente" android:textColor="#FFFFFF" android:textSize="20sp" />
+        <TextView android:id="@+id/falta" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="@font/sora" android:text="80 km" android:textColor="#FFFFFF" android:textSize="20sp" />
+    </LinearLayout>
+    <ProgressBar android:id="@+id/barra" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="7dp" android:layout_marginVertical="8dp" android:progressDrawable="@drawable/atalho_barra" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+        <TextView android:id="@+id/abastecer" android:layout_width="0dp" android:layout_height="40dp" android:layout_marginEnd="8dp" android:layout_weight="1" android:background="@drawable/atalho_botao" android:gravity="center" android:text="+ Abastecer" android:textColor="#0B1410" android:textSize="12sp" android:textStyle="bold" />
+        <TextView android:id="@+id/atualizar" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1" android:background="@drawable/atalho_botao_fraco" android:gravity="center" android:text="Atualizar km" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
+    </LinearLayout>
+</LinearLayout>

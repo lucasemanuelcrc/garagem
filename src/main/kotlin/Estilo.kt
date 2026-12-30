@@ -1,0 +1,99 @@
+@file:OptIn(ExperimentalTextApi::class)
+
+package app.prumo.garagem
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+data class Cores(
+    val fundo: Color, val cartao: Color, val tinta: Color, val fraca: Color,
+    val verde: Color, val menta: Color, val borda: Color, val escuro: Boolean,
+)
+
+private val CLARO = Cores(Color(0xFFF1F4F2), Color.White, Color(0xFF0B1410), Color(0xFF56635C), Color(0xFF047A4E), Color(0xFFE3F6EC), Color(0x1A0B1410), false)
+private val ESCURO = Cores(Color(0xFF0B1410), Color(0xFF141F19), Color(0xFFEEF4F0), Color(0xFFA9B5AE), Color(0xFF10C97F), Color(0xFF123323), Color(0x22FFFFFF), true)
+val TINTA = Color(0xFF0B1410)
+/** Só em linhas, pontos e preenchimentos. Em texto, só no tema escuro. */
+val LASER = Color(0xFF10C97F)
+val AMBAR = Color(0xFFF2B63C)
+val VERMELHO = Color(0xFFB3261E)
+
+val LocalCores = staticCompositionLocalOf { CLARO }
+val cores @Composable get() = LocalCores.current
+
+@Composable
+fun Tema(conteudo: @Composable () -> Unit) {
+    val c = if (isSystemInDarkTheme()) ESCURO else CLARO
+    val material = if (c.escuro) darkColorScheme(primary = LASER, surfaceContainerHigh = c.cartao) else lightColorScheme(primary = c.verde, surfaceContainerHigh = c.cartao)
+    CompositionLocalProvider(LocalCores provides c) { MaterialTheme(material, content = conteudo) }
+}
+
+val SORA = FontFamily(
+    listOf(FontWeight.Light, FontWeight.Normal, FontWeight.SemiBold).map {
+        Font(R.font.sora, it, variationSettings = FontVariation.Settings(FontVariation.weight(it.weight)))
+    },
+)
+
+fun letra(tamanho: Int, cor: Color, peso: FontWeight = FontWeight.Normal) = TextStyle(
+    color = cor, fontSize = tamanho.sp, fontWeight = peso, fontFamily = SORA,
+    lineHeight = (tamanho * if (tamanho > 24) 1.12f else 1.4f).sp,
+    letterSpacing = if (tamanho >= 20) (-tamanho * 0.04f).sp else 0.sp,
+    fontFeatureSettings = "tnum",
+)
+
+@Composable
+fun Texto(
+    texto: String, tamanho: Int = 15, cor: Color = cores.tinta, modifier: Modifier = Modifier,
+    peso: FontWeight = FontWeight.Normal, centro: Boolean = false,
+) = Text(texto, modifier, style = letra(tamanho, cor, peso), textAlign = if (centro) TextAlign.Center else null)
+
+@Composable
+fun Cartao(modifier: Modifier = Modifier, fundo: Color = cores.cartao, aoTocar: (() -> Unit)? = null, conteudo: @Composable ColumnScope.() -> Unit) {
+    val forma = RoundedCornerShape(22.dp)
+    Column(
+        modifier.fillMaxWidth().clip(forma).background(fundo)
+            .then(if (aoTocar != null) Modifier.clickable(onClick = aoTocar) else Modifier).padding(18.dp),
+        content = conteudo,
+    )
+}
+
+@Composable
+fun Botao(texto: String, modifier: Modifier = Modifier, ativo: Boolean = true, aoTocar: () -> Unit) {
+    val c = cores
+    val fundo = if (!ativo) c.borda else if (c.escuro) LASER else c.tinta
+    Box(
+        modifier.fillMaxWidth().heightIn(min = 60.dp).clip(CircleShape).background(fundo)
+            .clickable(enabled = ativo, role = Role.Button, onClick = aoTocar).padding(horizontal = 20.dp, vertical = 10.dp),
+        Alignment.Center,
+    ) { Texto(texto, 16, if (!ativo) c.fraca else if (c.escuro) TINTA else Color.White, peso = FontWeight.SemiBold, centro = true) }
+}

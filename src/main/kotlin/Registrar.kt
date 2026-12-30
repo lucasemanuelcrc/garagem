@@ -1,0 +1,178 @@
+package app.prumo.garagem
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import java.time.LocalDate
+import kotlin.math.abs
+import kotlin.math.ceil
+
+private fun hoje() = LocalDate.now().toEpochDay()
+
+/** A moldura das telas de registro: título, conteúdo que rola e um botão que salva uma vez só. */
+@Composable
+private fun Registrando(titulo: String, fechar: () -> Unit, pronto: Boolean, salvar: () -> Unit, rotulo: String = "Salvar", conteudo: @Composable ColumnScope.() -> Unit) {
+    var salvou by remember { mutableStateOf(false) }
+    Box(Modifier.navigationBarsPadding().imePadding()) {
+        Pagina {
+            Cabecalho(titulo, "✕", fechar)
+            conteudo()
+            Botao(rotulo, Modifier.padding(top = 8.dp), pronto && !salvou) {
+                salvou = true
+                salvar()
+                fechar()
+            }
+        }
+    }
+}
+
+@Composable
+private fun CampoFoto(foto: String?, acoes: Acoes, aoMudar: (String?) -> Unit) =
+    Campo("Foto da nota", { if (foto == null) acoes.escolherFoto(aoMudar) else aoMudar(null) }) {
+        Texto(if (foto == null) "anexar" else "anexada · remover", 14, cores.verde, peso = FontWeight.SemiBold)
+    }
+
+@Composable
+fun TelaAbastecer(e: Estado, moto: Moto, acoes: Acoes, fechar: () -> Unit) {
+    val abastecidas = e.registros.filter { it.tipo == Tipo.ABASTECIMENTO }
+    var combustivel by rememberSaveable { mutableStateOf(abastecidas.firstOrNull()?.combustivel ?: Combustivel.GASOLINA) }
+    fun ultimoPreco(c: Combustivel) = abastecidas.firstOrNull { it.combustivel == c && it.ml > 0 }?.let { Math.round(it.valor * 1000.0 / it.ml).toString() }.orEmpty()
+    var valor by rememberSaveable { mutableStateOf("") }
+    var preco by rememberSaveable { mutableStateOf(ultimoPreco(combustivel)) }
+    var km by rememberSaveable { mutableStateOf(moto.km.toString()) }
+    var cheio by rememberSaveable { mutableStateOf(true) }
+    var dia by rememberSaveable { mutableLongStateOf(hoje()) }
+    val pago = valor.toLongOrNull() ?: 0
+    val porLitro = preco.toLongOrNull() ?: 0
+    val ml = if (porLitro > 0) Math.round(pago * 1000.0 / porLitro).toInt() else 0
+    val painel = km.toIntOrNull() ?: 0
+
+    Registrando("Abastecer", fechar, ml > 0 && painel > 0, {
+        val r = Registro(
+            tipo = Tipo.ABASTECIMENTO, dia = dia, km = painel, valor = pago, nome = combustivel.nome,
+            ml = ml, combustivel = combustivel, cheio = cheio,
+        )
+        acoes.mudar { registrar(r, hoje()) }
+    }, "Salvar abastecimento") {
+        Segmentos(Combustivel.entries, combustivel, { it.nome }) { combustivel = it; preco = ultimoPreco(it) }
+        Cartao {
+            Texto("Quanto você pagou", 12, cores.fraca)
+            Digitos(valor, { valor = it }, { reais(it) }, "Quanto você pagou", 48, Modifier.fillMaxWidth().padding(bottom = 8.dp))
+            Campo("Preço do litro") { Digitos(preco, { preco = it }, { reais(it) }, "Preço do litro", maximo = 4, modifier = Modifier.width(120.dp)) }
+            Campo("Litros · calculado") { Texto(litros(ml), 14, peso = FontWeight.SemiBold) }
+            Campo("Km no painel") { Digitos(km, { km = it }, { numero(it.toInt()) }, "Km no painel", modifier = Modifier.width(120.dp)) }
+            CampoData("Quando", dia) { dia = it }
+            Campo("Enchi o tanque") { Chave(cheio) { cheio = it } }
+        }
+        comparar(e.registros)?.let {
+            Cartao(fundo = cores.menta) {
+                Texto(if (it.compensaEtanol) "Hoje compensa etanol" else "Hoje compensa gasolina", 14, cores.verde, peso = FontWeight.SemiBold)
+                Texto("Na sua moto: ${reais(Math.round(it.gasolina))} por km na gasolina e ${reais(Math.round(it.etanol))} no etanol.", 13)
+            }
+        }
+        val t = trechos(e.registros)
+        if (t.isNotEmpty()) Cartao {
+            val ultimo = t.maxBy { it.dia }.let { it.km * 1000.0 / it.ml }
+            val media = kmPorLitro(t)!!
+            Texto("${decimal(ultimo, 1)} km/l no último tanque", 14, cores.verde, peso = FontWeight.SemiBold)
+            Texto(
+                if (abs(ultimo / media - 1) < 0.1) "Perto da sua média, ${decimal(media, 1)}."
+                else if (ultimo < media) "Abaixo da sua média de ${decimal(media, 1)}. Vale olhar pneu e corrente."
+                else "Acima da sua média de ${decimal(media, 1)}.",
+                13,
+            )
+        }
+    }
+}
+
+@Composable
+fun TelaManutencao(e: Estado, moto: Moto, itemId: Long?, acoes: Acoes, fechar: () -> Unit) {
+    // Zero é "Outro", o que não se repete.
+    var item by rememberSaveable { mutableLongStateOf(itemId ?: e.itens.firstOrNull()?.id ?: 0) }
+    var nome by rememberSaveable { mutableStateOf("") }
+    var km by rememberSaveable { mutableStateOf(moto.km.toString()) }
+    var valor by rememberSaveable { mutableStateOf("") }
+    var dia by rememberSaveable { mutableLongStateOf(hoje()) }
+    var foto by rememberSaveable { mutableStateOf<String?>(null) }
+    val escolhido = e.itens.firstOrNull { it.id == item }
+    val painel = km.toIntOrNull() ?: 0
+
+    Registrando("Manutenção", fechar, painel > 0 && (escolhido != null || nome.isNotBlank()), {
+        val r = Registro(
+            tipo = Tipo.SERVICO, dia = dia, km = painel, valor = valor.toLongOrNull() ?: 0,
+            nome = escolhido?.nome ?: nome.trim(), itemId = escolhido?.id, foto = foto,
+        )
+        acoes.mudar { registrar(r, hoje()) }
+    }) {
+        Texto("O que você fez?", 12, cores.fraca)
+        Escolhas(e.itens.map { it.id } + 0L, item, { id -> e.itens.firstOrNull { it.id == id }?.nome ?: "Outro" }) { item = it }
+        Cartao {
+            Texto("Km no painel", 12, cores.fraca)
+            Digitos(km, { km = it }, { numero(it.toInt()) }, "Km no painel", 48, Modifier.fillMaxWidth().padding(bottom = 8.dp))
+            if (escolhido == null) Campo("O que foi") { Escrita(nome, { nome = it }, "escreva", Modifier.width(180.dp), direita = true) }
+            CampoData("Quando", dia) { dia = it }
+            Campo("Quanto custou") { Digitos(valor, { valor = it }, { reais(it) }, "Quanto custou", modifier = Modifier.width(120.dp)) }
+            CampoFoto(foto, acoes) { foto = it }
+        }
+        if (escolhido?.km != null && painel > 0) Cartao(fundo = cores.menta) {
+            Texto("Próxima em ${numero(painel + escolhido.km)} km", 14, cores.verde, peso = FontWeight.SemiBold)
+            val ritmo = ritmo(moto, e.registros, hoje())
+            val pelaEstrada = ritmo?.let { LocalDate.ofEpochDay(dia).plusDays(ceil(escolhido.km / it).toLong()) }
+            val peloPrazo = escolhido.meses?.let { LocalDate.ofEpochDay(dia).plusMonths(it.toLong()) }
+            val data = listOfNotNull(pelaEstrada, peloPrazo).minOrNull()
+            if (data != null) Texto("Por volta de ${curta(data)}, no seu ritmo.", 13)
+        }
+    }
+}
+
+@Composable
+fun TelaGasto(acoes: Acoes, fechar: () -> Unit) {
+    var categoria by rememberSaveable { mutableStateOf(Categoria.EQUIPAMENTO) }
+    var nome by rememberSaveable { mutableStateOf("") }
+    var valor by rememberSaveable { mutableStateOf("") }
+    var dia by rememberSaveable { mutableLongStateOf(hoje()) }
+    var foto by rememberSaveable { mutableStateOf<String?>(null) }
+    val pago = valor.toLongOrNull() ?: 0
+
+    Registrando("Outro gasto", fechar, pago > 0, {
+        val r = Registro(tipo = Tipo.GASTO, dia = dia, valor = pago, nome = nome.trim().ifEmpty { categoria.nome }, categoria = categoria, foto = foto)
+        acoes.mudar { registrar(r, hoje()) }
+    }) {
+        Escolhas(Categoria.entries, categoria, { it.nome }) { categoria = it }
+        Cartao {
+            Texto("Quanto foi", 12, cores.fraca)
+            Digitos(valor, { valor = it }, { reais(it) }, "Quanto foi", 48, Modifier.fillMaxWidth().padding(bottom = 8.dp))
+            Campo("O que foi") { Escrita(nome, { nome = it }, "escreva", Modifier.width(180.dp), direita = true) }
+            CampoData("Quando", dia) { dia = it }
+            CampoFoto(foto, acoes) { foto = it }
+        }
+    }
+}
+
+@Composable
+fun TelaKm(moto: Moto, acoes: Acoes, fechar: () -> Unit) {
+    var km by rememberSaveable { mutableStateOf("") }
+    val novo = km.toIntOrNull()
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 16.dp)) {
+        Cabecalho("Atualizar km", "✕", fechar)
+        Column(Modifier.weight(1f).fillMaxWidth(), Arrangement.Center, Alignment.CenterHorizontally) {
+            Texto(numero(novo ?: moto.km), 64, if (novo == null) cores.fraca else cores.tinta, peso = FontWeight.SemiBold)
+            Texto(
+                if (novo != null && novo < moto.km) "menor que o atual, ${numero(moto.km)}: vai corrigir"
+                else if (novo != null && novo - moto.km > 3000) "${numero(novo - moto.km)} km a mais: confira"
+                else "km",
+                13, cores.fraca,
+            )
+        }
+        Botao("Salvar", ativo = novo != null) {
+            val m = moto.copy(km = novo!!, kmDia = hoje())
+            acoes.mudar { consultas().salvar(m) }
+            fechar()
+        }
+        Teclado(km) { km = it }
+    }
+}

@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<title>Protótipos · garagem</title>
+<style>
+@font-face{font-family:Sora;src:url(fontes/sora.ttf);font-weight:100 800}
+:root{--t:#0b1410;--a:#56635c;--v:#047a4e;--l:#10c97f;--m:#e3f6ec;--f:#f1f4f2;--c:#fff;--b:#0b141016;--am:#8a5a00;--amf:#fdf1d6}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Sora,sans-serif;background:#dfe4e1;color:var(--t);width:1400px;-webkit-font-smoothing:antialiased}
+.prancha{display:none;padding:44px 56px 52px}
+.prancha.on{display:block}
+.cab{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:28px}
+.cab h1{font-size:32px;letter-spacing:-.04em;font-weight:600}
+.cab span{font-size:15px;color:var(--a)}
+.fila{display:grid;grid-template-columns:repeat(3,390px);gap:59px}
+figcaption{margin-top:18px;font-size:14px;line-height:1.5;color:var(--a)}
+figcaption b{display:block;color:var(--t);font-size:17px;font-weight:600;margin-bottom:2px}
+.fone{width:390px;height:844px;border-radius:44px;background:var(--f);color:var(--t);overflow:hidden;position:relative;box-shadow:0 30px 60px -30px #0b141066}
+.status{display:flex;justify-content:space-between;padding:16px 28px 0;font-size:13px;font-weight:600;position:relative;z-index:2}
+.status i{font-style:normal;letter-spacing:2px}
+.topo{display:flex;justify-content:space-between;align-items:center;padding:20px 22px 0}
+.marca{display:flex;align-items:center;gap:7px;font-size:19px;font-weight:600;letter-spacing:-.05em}
+.marca svg{width:24px;height:24px}
+.chip{font-size:12px;font-weight:600;background:var(--c);border:1px solid var(--b);border-radius:99px;padding:8px 13px}
+.corpo{padding:14px 18px}
+h2{font-size:26px;letter-spacing:-.045em;font-weight:600}
+.card{background:var(--c);border-radius:22px;padding:18px;box-shadow:0 8px 24px -18px #0b141055;margin-top:12px}
+.rot{font-size:12px;color:var(--a)}
+.verde{color:var(--v)}
+.num{font-size:54px;font-weight:600;letter-spacing:-.055em;line-height:1.05;font-variant-numeric:tabular-nums}
+.num small{font-size:19px;color:var(--a);font-weight:400;letter-spacing:0;margin-left:6px}
+.lin{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.botao{display:block;text-align:center;background:var(--t);color:#fff;border-radius:99px;padding:17px;font-weight:600;font-size:15px}
+.botao.borda{background:transparent;color:var(--t);border:1.5px solid var(--b)}
+.nav{position:absolute;left:0;right:0;bottom:0;height:84px;background:var(--c);border-top:1px solid var(--b);display:grid;grid-template-columns:repeat(5,1fr);font-size:11px;color:var(--a);text-align:center}
+.nav div{padding-top:14px;position:relative}
+.nav svg{display:block;margin:0 auto 5px;width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nav .on{color:var(--v);font-weight:600}
+.nav .mais b{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:var(--t);color:#fff;font-size:26px;font-weight:300;margin:-1px auto 0}
+
+/* hoje: a linha de prumo vira a estrada */
+.estrada{position:relative;margin-top:16px}
+.estrada::before{content:'';position:absolute;left:12px;top:0;bottom:26px;width:2px;background:var(--l)}
+.parada{position:relative;display:flex;justify-content:space-between;padding:0 4px 0 40px;margin-bottom:21px;font-size:14px}
+.parada::before{content:'';position:absolute;left:6px;top:3px;width:14px;height:14px;border-radius:50%;background:var(--f);border:3px solid var(--l)}
+.parada.perto::before{background:var(--l);box-shadow:0 0 0 6px #10c97f30}
+.parada b{font-weight:600;display:block}
+.parada span{color:var(--a);font-size:12px}
+.parada em{font-style:normal;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.parada em span{display:block;font-weight:400}
+
+.barra{height:7px;border-radius:9px;background:var(--f);margin-top:10px;overflow:hidden}
+.barra i{display:block;height:100%;border-radius:9px;background:var(--l)}
+.barra.al i{background:#f2b63c}
+.item{padding:13px 0;border-top:1px solid var(--b);font-size:14px}
+.item:first-child{border:0;padding-top:0}
+.item:last-child{padding-bottom:0}
+.item b{font-weight:600}
+.item p{font-size:12px;color:var(--a);margin-top:2px}
+.seg{display:flex;background:var(--c);border:1px solid var(--b);border-radius:99px;padding:4px;margin-top:14px;font-size:13px;text-align:center;color:var(--a)}
+.seg span{flex:1;padding:8px;border-radius:99px}
+.seg .on{background:var(--m);color:var(--v);font-weight:600}
+.campo{display:flex;justify-content:space-between;align-items:center;padding:15px 0;border-top:1px solid var(--b);font-size:14px;color:var(--a)}
+.campo b{color:var(--t);font-weight:600;font-variant-numeric:tabular-nums}
+.liga{width:44px;height:26px;border-radius:99px;background:var(--l);position:relative}
+.liga::after{content:'';position:absolute;right:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff}
+.aviso{background:var(--m);border-radius:18px;padding:15px 17px;font-size:13px;line-height:1.5;margin-top:12px}
+.aviso b{color:var(--v);display:block;font-size:14px}
+.split{display:flex;gap:3px;height:9px;margin:14px 0 10px}
+.split i{border-radius:9px}
+.leg{display:flex;justify-content:space-between;font-size:12px;color:var(--a)}
+.leg b{color:var(--t);font-weight:600}
+.tres{display:grid;grid-template-columns:repeat(3,1fr)}
+.tres div{border-left:1px solid var(--b);padding-left:12px;font-size:11px;color:var(--a)}
+.tres div:first-child{border:0;padding:0}
+.tres b{display:block;color:var(--t);font-size:19px;letter-spacing:-.04em}
+
+/* tema escuro */
+.escuro{--t:#eef4f0;--a:#a9b5ae;--v:#10c97f;--f:#0b1410;--c:#141f19;--b:#ffffff17;--m:#123323}
+.escuro .botao{background:var(--l);color:#06110b}
+.escuro .botao.borda{background:transparent;color:var(--t)}
+.escuro .nav .mais b{background:var(--l);color:#06110b}
+
+/* tela bloqueada */
+.bloq{background:linear-gradient(165deg,#10231a,#07100c 60%);color:#fff}
+.hora{text-align:center;margin-top:52px;font-size:76px;font-weight:300;letter-spacing:-.05em;line-height:1}
+.data{text-align:center;font-size:14px;color:#c3d0c9;margin-top:6px}
+.notif{margin:12px 14px 0;background:#f4f7f5;color:var(--t);border-radius:24px;padding:16px 18px;font-size:13px;line-height:1.45}
+.notif .marca{font-size:13px;margin-bottom:8px}
+.notif .marca svg{width:18px;height:18px}
+.notif b{display:block;font-size:14px}
+.acoes{display:flex;gap:8px;margin-top:12px}
+.acoes span{flex:1;text-align:center;border-radius:99px;background:var(--t);color:#fff;padding:9px;font-weight:600;font-size:12px}
+.acoes span+span{background:#0b141012;color:var(--t)}
+.entrada{border:1.5px solid var(--l);border-radius:14px;padding:12px 14px;margin-top:6px;font-size:22px;font-weight:600;background:var(--c);letter-spacing:-.03em}
+.quadro{background:var(--c);border-radius:44px;height:844px;padding:36px;box-shadow:0 30px 60px -30px #0b141066}
+.cores{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.cores div{height:74px;border-radius:14px;padding:9px;font-size:10px;display:flex;align-items:flex-end;border:1px solid var(--b)}
+.fio{position:absolute;left:50%;top:0;translate:-50% 0;display:flex;flex-direction:column;align-items:center}
+.fio i{width:2px;height:205px;background:var(--l)}
+.fio svg{width:76px;fill:var(--t)}
+.centro{position:absolute;left:24px;right:24px;bottom:100px;text-align:center}
+.centro h3{font-size:36px;line-height:1.1;letter-spacing:-.04em;font-weight:600;margin:8px 0 10px}
+.centro>p{font-size:14px;color:var(--a)}
+.centro>p.verde{color:var(--v)}
+.pontos{display:flex;justify-content:space-between;margin:34px 26px 28px;position:relative;font-size:12px;color:var(--a)}
+.pontos::before{content:'';position:absolute;left:24px;right:24px;top:6px;height:2px;background:var(--l);opacity:.45}
+.pontos span{width:60px;position:relative;padding-top:22px}
+.pontos span::before{content:'';position:absolute;left:23px;top:0;width:14px;height:14px;border-radius:50%;background:var(--f);border:3px solid var(--l)}
+.pontos .on{color:var(--t);font-weight:600}
+.pontos .on::before{background:var(--l)}
+.pontos small{display:block;font-size:11px;font-weight:400;color:var(--a)}
+.texto{display:block;margin-top:16px;font-size:14px;color:var(--a)}
+.pergunta{text-align:center;padding-top:74px}
+.pergunta h2{font-size:28px;line-height:1.15}
+.grande{font-size:76px;font-weight:600;letter-spacing:-.055em;margin-top:46px}
+.grande i{display:inline-block;width:3px;height:62px;background:var(--l);margin-left:6px}
+.continuar{position:absolute;left:24px;right:24px;bottom:292px}
+.teclado{position:absolute;left:24px;right:24px;bottom:30px;display:grid;grid-template-columns:repeat(3,1fr);text-align:center;font-size:27px}
+.teclado b{font-weight:400;line-height:60px;height:60px}
+body.uma{width:520px}
+body.uma .prancha{padding:30px 65px}
+body.uma .cab,body.uma figure:not(.so){display:none}
+body.uma .fila{grid-template-columns:390px}
+.opcao{display:flex;gap:16px;align-items:center;margin-top:22px}
+.opcao .app{width:96px;height:96px;border-radius:26px;background:var(--t);color:#fff;display:grid;place-items:center;flex:none}
+.opcao .app svg{width:60px;height:60px}
+.opcao .marca{font-size:30px;gap:8px}
+.opcao .marca svg{width:30px;height:30px}
+.opcao b{display:block;font-size:13px;color:var(--v);margin-top:6px}
+.opcao p{font-size:12px;color:var(--a);margin-top:2px;line-height:1.4}
+.veu{position:absolute;inset:0;background:#0b141066}
+.folha{position:absolute;left:0;right:0;bottom:0;background:var(--c);border-radius:28px 28px 0 0;padding:12px 24px 30px}
+.pega{display:block;width:40px;height:4px;border-radius:9px;background:var(--b);margin:0 auto 10px}
+.esc{display:flex;gap:16px;align-items:center;padding:16px 0;border-top:1px solid var(--b)}
+.esc:first-of-type{border:0}
+.esc i{width:46px;height:46px;border-radius:14px;background:var(--m);color:var(--v);display:grid;place-items:center}
+.esc svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.esc b{font-size:16px;font-weight:600}.esc p{font-size:12px;color:var(--a)}
+.escolhas{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;font-size:14px}
+.escolhas span{padding:10px 16px;border-radius:99px;border:1px solid var(--b);background:var(--c)}
+.escolhas .on{background:var(--t);color:var(--f);border-color:var(--t)}
+.opcoes{margin:40px 24px 0;display:grid;gap:10px}
+.opcoes span{padding:19px 22px;border-radius:20px;background:var(--c);border:2px solid transparent;font-size:17px;font-weight:600}
+.opcoes .on{border-color:var(--l)}
+.rodape.botao{position:absolute;left:24px;right:24px;bottom:34px}
+.pular{position:absolute;left:0;right:0;bottom:58px;text-align:center;font-size:14px;color:var(--a)}
+</style>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <!-- símbolo: o mostrador do painel com a ponteira verde -->
+  <symbol id="s" viewBox="0 0 48 48">
+    <path d="M10.1 37.9A19 19 0 1 1 37.9 37.9" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round"/>
+    <path d="M22 29 35 11l-6 21a4.5 4.5 0 0 1-7-3z" fill="#10c97f"/>
+    <circle cx="24" cy="29" r="5" fill="#10c97f"/>
+  </symbol>
+  <symbol id="portal" viewBox="0 0 48 48"><path d="M7 43V21a17 17 0 0 1 34 0v22" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round"/><path d="M24 10v13" stroke="#10c97f" stroke-width="3"/><path d="M18 23h12l2 4-8 14-8-14z" fill="#10c97f"/></symbol>
+  <symbol id="g" viewBox="0 0 48 48"><circle cx="23" cy="19" r="13" fill="none" stroke="currentColor" stroke-width="8"/><path d="M36 8v26" stroke="currentColor" stroke-width="8" stroke-linecap="round"/><path d="M36 34a12 11 0 0 1-22 5" fill="none" stroke="#10c97f" stroke-width="8" stroke-linecap="round"/></symbol>
+  <symbol id="casa" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6h-6v6H4z"/></symbol>
+  <symbol id="chave" viewBox="0 0 24 24"><path d="M14 4a5 5 0 0 0-4.6 7L4 16.5 7.5 20l5.5-5.400A5 5 0 0 0 20 10l-3 3-4-1-1-4 3-3z"/></symbol>
+  <symbol id="graf" viewBox="0 0 24 24"><path d="M5 20v-7M12 20V5M19 20v-10"/></symbol>
+  <symbol id="moto" viewBox="0 0 24 24"><circle cx="5" cy="16" r="3.6"/><circle cx="19" cy="16" r="3.6"/><path d="M5 16l3.500-4.500M19 16L15.500 8H18"/><path d="M2.500 9.500L8 10.500h3c1-2.500 3.500-3.500 5-2.500l.800 3.500-2.800 5.500h-5l-.500-6"/></symbol>
+</svg>
+
+<!-- 1 -->
+<section class="prancha" id="p1">
+  <div class="cab"><h1>O dia a dia</h1><span>garagem · protótipo 1 de 3 · dados de exemplo</span></div>
+  <div class="fila">
+    <figure>
+      <div class="fone">
+        <div class="status"><span>9:41</span><i>•••</i></div>
+        <div class="topo"><div class="marca"><svg><use href="#s"/></svg>garagem</div><span class="chip">Sua moto · 160 ▾</span></div>
+        <div class="fio"><i></i><svg viewBox="2 47 36 52"><rect x="11" y="47" width="18" height="8" rx="2"/><path d="M6 58h28l4 8-18 33L2 66z"/></svg></div>
+        <div class="centro">
+          <p class="rot verde">terça, 5 de janeiro</p>
+          <h3>Lubrificar<br>a corrente</h3>
+          <p>faltam 180 km · você está em 18.420</p>
+          <div class="pontos"><span class="on">Corrente<small>180 km</small></span><span>Óleo<small>580 km</small></span><span>Filtro<small>1.580 km</small></span></div>
+          <span class="botao">Já lubrifiquei</span>
+          <span class="texto">Abastecer</span>
+        </div>
+        <div class="nav"><div class="on"><svg><use href="#casa"/></svg>Hoje</div><div><svg><use href="#chave"/></svg>Revisões</div><div class="mais"><b>+</b></div><div><svg><use href="#graf"/></svg>Gastos</div><div><svg><use href="#moto"/></svg>Moto</div></div>
+      </div>
+      <figcaption><b>Hoje: o que vence, e quando</b>O app estima seu ritmo pelos abastecimentos e transforma cada manutenção em uma data provável.</figcaption>
+    </figure>
+
+    <figure>
+      <div class="fone">
+        <div class="status"><span>9:41</span><i>•••</i></div>
+        <div class="topo"><h2>Abastecer</h2><span class="chip">✕</span></div>
+        <div class="corpo">
+          <div class="seg" style="margin-top:0"><span class="on">Gasolina</span><span>Aditivada</span><span>Etanol</span></div>
+          <div class="card">
+            <p class="rot">Quanto você pagou</p>
+            <div class="num" style="margin:4px 0 12px"><small style="margin:0 8px 0 0">R$</small>50,00</div>
+            <div class="campo"><span>Preço do litro</span><b>R$ 6,29</b></div>
+            <div class="campo"><span>Litros <span class="verde">· calculado</span></span><b>7,95 L</b></div>
+            <div class="campo"><span>Km no painel</span><b>18.420</b></div>
+            <div class="campo" style="padding-bottom:0"><span>Enchi o tanque</span><i class="liga"></i></div>
+          </div>
+          <div class="aviso"><b>Hoje compensa gasolina</b>Na sua moto: R$ 0,150 por km contra R$ 0,151 no etanol a R$ 4,39.</div>
+          <div class="aviso" style="background:var(--c)"><b>42 km/l no último tanque</b>Igual à sua média. Nada estranho por aqui.</div>
+          <span class="botao" style="margin-top:22px">Salvar abastecimento</span>
+        </div>
+      </div>
+      <figcaption><b>Registro em 10 segundos, ainda no posto</b>Digita o valor e confere o km. Os litros saem sozinhos e o app diz qual combustível vale mais na sua moto.</figcaption>
+    </figure>
+
+    <figure>
+      <div class="fone">
+        <div class="status"><span>9:41</span><i>•••</i></div>
+        <div class="topo"><h2>Revisões</h2><span class="chip">+ item</span></div>
+        <div class="corpo">
+          <div class="seg" style="margin-top:0"><span class="on">Próximas</span><span>Feitas</span></div>
+          <div class="card">
+            <div class="item"><div class="lin"><b>Corrente</b><span class="rot">180 km</span></div><p>a cada 500 km, ou depois de chuva</p><div class="barra al"><i style="width:64%"></i></div></div>
+            <div class="item"><div class="lin"><b>Óleo do motor</b><span class="rot">580 km · 17 jan</span></div><p>4.000 km ou 6 meses, o que vier primeiro</p><div class="barra al"><i style="width:86%"></i></div></div>
+            <div class="item"><div class="lin"><b>Filtro de óleo</b><span class="rot">1.580 km</span></div><p>a cada 8.000 km</p><div class="barra"><i style="width:80%"></i></div></div>
+            <div class="item"><div class="lin"><b>Pneu traseiro</b><span class="rot">2.580 km</span></div><p>calibragem conferida há 9 dias</p><div class="barra"><i style="width:83%"></i></div></div>
+            <div class="item"><div class="lin"><b>Pastilhas de freio</b><span class="rot">5.500 km</span></div><p>trocadas em 10 de dezembro</p><div class="barra"><i style="width:8%"></i></div></div>
+          </div>
+          <p class="rot" style="margin:18px 0 0 4px">Papelada</p>
+          <div class="card" style="margin-top:8px">
+            <div class="item lin"><b>Licenciamento</b><span class="rot">vence 30 abr</span></div>
+            <div class="item lin"><b>Seguro</b><span class="rot" style="color:var(--am);background:var(--amf);padding:4px 10px;border-radius:99px">vence em 12 dias</span></div>
+          </div>
+        </div>
+        <div class="nav"><div><svg><use href="#casa"/></svg>Hoje</div><div class="on"><svg><use href="#chave"/></svg>Revisões</div><div class="mais"><b>+</b></div><div><svg><use href="#graf"/></svg>Gastos</div><div><svg><use href="#moto"/></svg>Moto</div></div>
+      </div>
+      <figcaption><b>Tudo o que vence, num lugar só</b>Prazo por km e por tempo, com intervalos que você ajusta pelo manual. Documentos entram junto.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- 2 -->
+<section class="prancha" id="p2">
+  <div class="cab"><h1>Dinheiro, história e lembretes</h1><span>garagem · protótipo 2 de 3 · dados de exemplo</span></div>
+  <div class="fila">
+    <figure>
+      <div class="fone">
+        <div class="status"><span>9:41</span><i>•••</i></div>
+        <div class="topo"><h2>Gastos</h2><span class="chip">‹ &nbsp;Dezembro&nbsp; ›</span></div>
+        <div class="corpo">
+          <div class="card" style="margin-top:0">
+            <p class="rot">Sua moto custou em dezembro</p>
+            <div class="num" style="font-size:44px;margin:4px 0 14px">R$ 319,70</div>
+            <div class="tres"><div>por km<b>R$ 0,33</b></div><div>rodados<b>960 km</b></div><div>consumo<b>42 km/l</b></div></div>
+          </div>
+          <div class="card">
+            <b style="font-size:14px">Para onde foi</b>
+            <div class="split"><i style="width:45%;background:var(--v)"></i><i style="width:28%;background:var(--l)"></i><i style="width:27%;background:#9fe3c3"></i></div>
+            <div class="leg"><span>Gasolina <b>45%</b></span><span>Equipamento <b>28%</b></span><span>Oficina <b>27%</b></span></div>
+          </div>
+          <div class="card">
+            <div class="item lin"><div><b>Gasolina</b><p>hoje · 7,95 L · 18.420 km</p></div><b>R$ 50,00</b></div>
+            <div class="item lin"><div><b>Gasolina</b><p>27 dez · 7,46 L · 18.090 km</p></div><b>R$ 46,90</b></div>
+            <div class="item lin"><div><b>Capa de chuva</b><p>21 dez · equipamento</p></div><b>R$ 89,90</b></div>
+            <div class="item lin"><div><b>Gasolina</b><p>19 dez · 7,46 L · 17.780 km</p></div><b>R$ 46,90</b></div>
+            <div class="item lin"><div><b>Pastilhas de freio</b><p>10 dez · oficina</p></div><b>R$ 86,00</b></div>
+          </div>
+        </div>
+        <div class="nav"><div><svg><use href="#casa"/></svg>Hoje</div><div><svg><use href="#chave"/></svg>Revisões</div><div class="mais"><b>+</b></div><div class="on"><svg><use href="#graf"/></svg>Gastos</div><div><svg><use href="#moto"/></svg>Moto</div></div>
+      </div>
+      <figcaption><b>Quanto a moto custa de verdade</b>Gasolina, oficina, equipamento e papelada somados, com custo por km.</figcaption>
+    </figure>
+
+    <figure>
+      <div class="fone">
+        <div class="status"><span>9:41</span><i>•••</i></div>
+        <div class="topo"><h2>Sua moto</h2><span class="chip">editar</span></div>
+        <div class="corpo">
+          <p class="rot">160 cc · 2023 · comigo desde março de 2024</p>
+          <div class="card" style="height:150px;display:grid;place-items:center;background:var(--m);color:var(--v)"><div style="text-align:center;font-size:12px"><svg style="display:block;margin:0 auto;width:92px;height:92px;fill:none;stroke:currentColor;stroke-width:1;stroke-linecap:round"><use href="#moto"/></svg>sua foto aqui</div></div>
+          <div class="card tres"><div>serviços<b>14</b></div><div>investidos<b>R$ 1.240</b></div><div>com nota<b>9</b></div></div>
+          <div class="card">
+            <div class="item"><div class="lin"><b>Troca de pastilhas</b><span class="rot">10 dez 2026</span></div><p>17.610 km · R$ 86,00 · nota anexada</p></div>
+            <div class="item"><div class="lin"><b>Óleo do motor</b><span class="rot">3 ago 2026</span></div><p>15.000 km · 10W30 · R$ 48,00</p></div>
+            <div class="item"><div class="lin"><b>Pneu traseiro</b><span class="rot">2 fev 2026</span></div><p>6.000 km · R$ 289,00 · nota anexada</p></div>
+          </div>
+          <div class="aviso"><b>Vai vender? Leve a prova.</b>Um PDF com cada serviço, km e nota fiscal mostra que a moto foi bem cuidada.<span class="botao" style="margin-top:12px;padding:13px">Gerar dossiê em PDF</span></div>
+        </div>
+        <div class="nav"><div><svg><use href="#casa"/></svg>Hoje</div><div><svg><use href="#chave"/></svg>Revisões</div><div class="mais"><b>+</b></div><div><svg><use href="#graf"/></svg>Gastos</div><div class="on"><svg><use href="#moto"/></svg>Moto</div></div>
+      </div>
+      <figcaption><b>Histórico que vale dinheiro na venda</b>Foto da nota em cada serviço e um dossiê pronto para mandar ao comprador.</figcaption>
+    </figure>
+
+    <figure>
+      <div class="fone bloq">
+        <div class="status"><span>garagem</span><i>•••</i></div>
+        <div class="hora">08:12</div>
+        <div class="data">sábado, 2 de janeiro</div>
+        <div class="notif" style="margin-top:40px">
+          <div class="marca"><svg><use href="#s"/></svg>garagem</div>
+          <b>Corrente em 80 km</b>Bom dia para lubrificar, antes da semana começar.
+          <div class="acoes"><span>Já fiz</span><span>Lembrar amanhã</span></div>
+        </div>
+        <div class="notif">
+          <div class="marca"><svg><use href="#s"/></svg>garagem</div>
+          <b>Qual o km de hoje?</b>Responda aqui mesmo, sem abrir o app.
+          <div class="acoes"><span style="background:#0b141012;color:var(--a);text-align:left;padding-left:16px;font-weight:400">18.520</span><span style="flex:0 0 76px;background:var(--t);color:#fff">Enviar</span></div>
+        </div>
+        <div style="margin:18px 14px 0;background:#ffffff14;border-radius:28px;padding:18px 20px">
+          <div class="lin" style="font-size:12px;color:#c3d0c9"><span>Próxima parada</span><span>Sua moto</span></div>
+          <div class="lin" style="margin-top:6px"><b style="font-size:20px;letter-spacing:-.04em">Corrente</b><b style="font-size:20px">80 km</b></div>
+          <div class="barra" style="background:#ffffff1f"><i style="width:84%"></i></div>
+          <div class="acoes"><span style="background:var(--l);color:#06110b">+ Abastecer</span><span style="background:#ffffff1a;color:#fff">Atualizar km</span></div>
+        </div>
+      </div>
+      <figcaption><b>O app vai até você</b>Lembrete na hora certa, resposta na própria notificação e widget na tela inicial.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- 3 -->
+<section class="prancha" id="p3">
+  <div class="cab"><h1>Primeiro acesso, tema escuro e marca</h1><span>garagem · protótipo 3 de 3</span></div>
+  <div class="fila">
+    <figure>
+      <div class="fone">
+        <div class="status"><span>9:41</span><i>•••</i></div>
+        <div class="topo"><div class="marca"><svg><use href="#s"/></svg>garagem</div><span class="rot">1 de 3</span></div>
+        <div class="pergunta">
+          <h2>Quantos km tem<br>no painel?</h2>
+          <div class="grande">18.420<i></i></div>
+          <p class="rot">km</p>
+        </div>
+        <span class="botao continuar">Continuar</span>
+        <div class="teclado"><b>1</b><b>2</b><b>3</b><b>4</b><b>5</b><b>6</b><b>7</b><b>8</b><b>9</b><b></b><b>0</b><b>⌫</b></div>
+      </div>
+      <figcaption><b>Uma pergunta por tela</b>Km, cilindrada e um apelido. O que você não souber fica como "conferir", sem data inventada.</figcaption>
+    </figure>
+
+    <figure>
+      <div class="fone escuro">
+        <div class="status"><span>21:07</span><i>•••</i></div>
+        <div class="topo"><div class="marca"><svg><use href="#s"/></svg>garagem</div><span class="chip">Sua moto · 160 ▾</span></div>
+        <div class="fio"><i></i><svg viewBox="2 47 36 52"><rect x="11" y="47" width="18" height="8" rx="2"/><path d="M6 58h28l4 8-18 33L2 66z"/></svg></div>
+        <div class="centro">
+          <p class="rot verde">terça, 5 de janeiro</p>
+          <h3>Lubrificar<br>a corrente</h3>
+          <p>faltam 180 km · você está em 18.420</p>
+          <div class="pontos"><span class="on">Corrente<small>180 km</small></span><span>Óleo<small>580 km</small></span><span>Filtro<small>1.580 km</small></span></div>
+          <span class="botao">Já lubrifiquei</span>
+          <span class="texto">Abastecer</span>
+        </div>
+        <div class="nav"><div class="on"><svg><use href="#casa"/></svg>Hoje</div><div><svg><use href="#chave"/></svg>Revisões</div><div class="mais"><b>+</b></div><div><svg><use href="#graf"/></svg>Gastos</div><div><svg><use href="#moto"/></svg>Moto</div></div>
+      </div>
+      <figcaption><b>Tema escuro</b>Para o posto à noite e a garagem sem luz.</figcaption>
+    </figure>
+
+    <figure>
+      <div class="quadro">
+        <p class="rot">Três ícones para garagem</p>
+        <div class="opcao"><div class="app"><svg><use href="#s"/></svg></div><div><div class="marca"><svg><use href="#s"/></svg>garagem</div><b>A · Painel</b><p>O das telas que você aprovou.</p></div></div>
+        <div class="opcao"><div class="app"><svg><use href="#portal"/></svg></div><div><div class="marca"><svg><use href="#portal"/></svg>garagem</div><b>B · Portão</b><p>A porta da garagem com o prumo dentro.</p></div></div>
+        <div class="opcao"><div class="app"><svg><use href="#g"/></svg></div><div><div class="marca"><svg><use href="#g"/></svg>garagem</div><b>C · Letra</b><p>Um g só dele, com a cauda verde.</p></div></div>
+        <p class="rot" style="margin-top:30px">Cores da casa</p>
+        <div class="cores"><div style="background:#0b1410;color:#fff">tinta<br>#0B1410</div><div style="background:#047a4e;color:#fff">verde<br>#047A4E</div><div style="background:#10c97f">laser<br>#10C97F</div><div style="background:#e3f6ec">menta<br>#E3F6EC</div><div style="background:#f1f4f2">fundo<br>#F1F4F2</div><div style="background:#f2b63c">atenção<br>#F2B63C</div></div>
+      </div>
+      <figcaption><b>Da mesma família</b>Cartões brancos e “+” central do wallet; foco numa ação e linha verde do streak.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="prancha" id="p4">
+  <div class="cab"><h1>O que faltava</h1><span>garagem · protótipo 4 · dados de exemplo</span></div>
+  <div class="fila">
+<figure><div class="fone"><div class="status"><span>9:41</span><i>•••</i></div><div class="topo"><div class="marca"><svg><use href="#s"/></svg>garagem</div></div><div class="veu"></div><div class="folha"><i class="pega"></i>
+  <div class="esc"><i><svg><use href="#casa"/></svg></i><div><b>Abastecer</b><p>valor, litros e km</p></div></div><div class="esc"><i><svg><use href="#chave"/></svg></i><div><b>Manutenção</b><p>óleo, filtro, corrente e o que mais fizer</p></div></div><div class="esc"><i><svg><use href="#graf"/></svg></i><div><b>Outro gasto</b><p>equipamento, documento, multa</p></div></div><div class="esc"><i><svg><use href="#moto"/></svg></i><div><b>Atualizar km</b><p>o que o painel marca agora</p></div></div></div></div><figcaption><b>O botão “+”</b>Uma folha sobe com as quatro coisas que se registram.</figcaption></figure>
+<figure><div class="fone"><div class="status"><span>9:41</span><i>•••</i></div><div class="topo"><h2>Manutenção</h2><span class="chip">✕</span></div><div class="corpo">
+  <p class="rot">O que você fez?</p><div class="escolhas"><span class="on">Corrente</span><span>Óleo</span><span>Filtro</span><span>Pneu</span><span>Freio</span><span>Outro</span></div>
+  <div class="card"><p class="rot">Km no painel</p><div class="num" style="margin:4px 0 10px">18.600</div>
+  <div class="campo"><span>Quando</span><b>hoje</b></div><div class="campo"><span>Quanto custou</span><b>R$ 0,00</b></div><div class="campo" style="padding-bottom:0"><span>Foto da nota</span><b class="verde">anexar</b></div></div>
+  <div class="aviso"><b>Próxima corrente em 19.100 km</b>Por volta de 21 de janeiro, no seu ritmo.</div>
+  <span class="botao" style="margin-top:22px">Salvar</span></div></div><figcaption><b>Registrar manutenção</b>Já mostra quando vem a próxima.</figcaption></figure>
+<figure><div class="fone"><div class="status"><span>9:41</span><i>•••</i></div><div class="topo"><div class="marca"><svg><use href="#s"/></svg>garagem</div><span class="rot">2 de 3</span></div><div class="pergunta" style="padding-top:60px"><h2>Qual é a<br>cilindrada?</h2></div>
+  <div class="opcoes"><span>até 125</span><span class="on">150 a 160</span><span>250 a 300</span><span>400 ou mais</span></div><span class="botao rodape">Continuar</span></div><figcaption><b>Cilindrada</b>Sugere os intervalos, que você ajusta depois.</figcaption></figure>
+<figure><div class="fone"><div class="status"><span>9:41</span><i>•••</i></div><div class="topo"><div class="marca"><svg><use href="#s"/></svg>garagem</div><span class="rot">3 de 3</span></div><div class="pergunta" style="padding-top:60px"><h2>Como você chama<br>sua moto?</h2><div class="grande" style="font-size:44px">Sua moto<i style="height:40px"></i></div></div>
+  <span class="botao rodape" style="bottom:100px">Entrar na garagem</span><span class="pular">Pular</span></div><figcaption><b>Apelido</b>É opcional.</figcaption></figure>
+  </div>
+</section>
+<script>
+const [p, n] = (location.hash.slice(1) || '1').split('.');
+const prancha = document.getElementById('p' + p);
+prancha.classList.add('on');
+if (n) { document.body.classList.add('uma'); prancha.querySelectorAll('figure')[n - 1].classList.add('so'); }
+</script>
+</body>
+</html>

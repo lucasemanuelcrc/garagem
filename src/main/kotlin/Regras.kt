@@ -1,0 +1,150 @@
+package app.prumo.garagem
+
+import java.text.NumberFormat
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.ceil
+
+/** Intervalos de partida. O manual da moto manda: a pessoa ajusta em Revisões. */
+fun itensSugeridos(c: Cilindrada): List<Item> = listOf(
+    Item(nome = "Corrente", acao = "Lubrificar\na corrente", km = 500),
+    Item(nome = "Óleo do motor", acao = "Trocar\no óleo", km = listOf(3000, 4000, 5000, 6000)[c.ordinal], meses = 6),
+    Item(nome = "Filtro de óleo", acao = "Trocar o filtro\nde óleo", km = if (c == Cilindrada.MAIOR) 12000 else 8000),
+    Item(nome = "Pneu traseiro", acao = "Trocar o pneu\ntraseiro", km = 15000),
+    Item(nome = "Pastilhas de freio", acao = "Trocar as\npastilhas", km = 10000),
+)
+
+/** Km por dia nos últimos 90 dias. Nulo enquanto há menos de uma semana de história. */
+fun ritmo(moto: Moto, registros: List<Registro>, hoje: Long): Double? {
+    val pontos = (registros.mapNotNull { r -> r.km?.let { r.dia to it } } + (moto.kmDia to moto.km))
+        .filter { it.first in (hoje - 90)..hoje }
+    if (pontos.isEmpty()) return null
+    val dias = pontos.maxOf { it.first } - pontos.minOf { it.first }
+    val km = pontos.maxOf { it.second } - pontos.minOf { it.second }
+    return if (dias >= 7 && km > 0) km.toDouble() / dias else null
+}
+
+data class Proxima(
+    val item: Item,
+    val ultimo: Registro?,
+    val faltaKm: Int?,
+    /** Quando deve chegar, pelo ritmo ou pelo prazo, o que vier primeiro. */
+    val data: LocalDate?,
+    /** Quanto do intervalo já passou, de 0 a 1. */
+    val gasto: Float,
+    val vencido: Boolean,
+) {
+    val conferir get() = ultimo == null
+}
+
+fun proxima(item: Item, moto: Moto, registros: List<Registro>, hoje: LocalDate): Proxima {
+    val ultimo = registros.filter { it.itemId == item.id }.maxWithOrNull(compareBy<Registro> { it.km ?: 0 }.thenBy { it.dia })
+        ?: return Proxima(item, null, null, null, 0f, false)
+    val falta = if (item.km != null && ultimo.km != null) ultimo.km + item.km - moto.km else null
+    val porRitmo = falta?.let { f -> ritmo(moto, registros, hoje.toEpochDay())?.let { hoje.plusDays(ceil(f.coerceAtLeast(0) / it).toLong()) } }
+    val feito = LocalDate.ofEpochDay(ultimo.dia)
+    val prazo = item.meses?.let { feito.plusMonths(it.toLong()) }
+    val peloKm = if (falta != null) 1f - falta.toFloat() / item.km!! else 0f
+    val peloTempo = if (prazo != null) (hoje.toEpochDay() - ultimo.dia).toFloat() / (prazo.toEpochDay() - ultimo.dia) else 0f
+    return Proxima(
+        item, ultimo, falta,
+        data = listOfNotNull(porRitmo, prazo).minOrNull(),
+        gasto = maxOf(peloKm, peloTempo).coerceIn(0f, 1f),
+        vencido = (falta != null && falta <= 0) || (prazo != null && !prazo.isAfter(hoje)),
+    )
+}
+
+/** Da mais urgente para a menos; o que nunca foi registrado vai para o fim. */
+fun proximas(e: Estado, hoje: LocalDate): List<Proxima> {
+    val moto = e.moto ?: return emptyList()
+    return e.itens.map { proxima(it, moto, e.registros, hoje) }.sortedWith(
+        compareBy<Proxima> { it.conferir }.thenBy { !it.vencido }.thenBy { it.data ?: LocalDate.MAX }.thenByDescending { it.gasto },
+    )
+}
+
+/** Um trecho entre dois tanques cheios. */
+data class Trecho(val km: Int, val ml: Int, val centavos: Long, val etanol: Boolean?, val dia: Long)
+
+/**
+ * O consumo só se mede de um tanque cheio até o outro: os litros postos no meio são o que a moto gastou.
+ * [Trecho.etanol] é nulo quando o trecho misturou os dois, e aí ele não serve para comparar.
+ */
+fun trechos(registros: List<Registro>): List<Trecho> {
+    val idas = registros.filter { it.tipo == Tipo.ABASTECIMENTO && it.km != null }.sortedWith(compareBy({ it.km }, { it.dia }, { it.id }))
+    val saida = mutableListOf<Trecho>()
+    var cheio: Registro? = null
+    val desde = mutableListOf<Registro>()
+    for (r in idas) {
+        desde += r
+        if (!r.cheio) continue
+        val de = cheio
+        if (de != null && r.km!! > de.km!!) {
+            val tipos = (desde.dropLast(1) + de).map { it.combustivel == Combustivel.ETANOL }.distinct()
+            saida += Trecho(r.km - de.km, desde.sumOf { it.ml }, desde.sumOf { it.valor }, tipos.singleOrNull(), r.dia)
+        }
+        cheio = r
+        desde.clear()
+    }
+    return saida
+}
+
+fun kmPorLitro(t: List<Trecho>): Double? = if (t.isEmpty()) null else t.sumOf { it.km } * 1000.0 / t.sumOf { it.ml }
+
+/** Custo por km de cada um, em centavos, pelo último preço pago. */
+data class Comparacao(val gasolina: Double, val etanol: Double, val precoEtanol: Double) {
+    val compensaEtanol get() = etanol < gasolina
+}
+
+/** Sem consumo medido com etanol, vale a regra dos 70% do consumo com gasolina. */
+fun comparar(registros: List<Registro>): Comparacao? {
+    fun preco(etanol: Boolean) = registros.filter { it.tipo == Tipo.ABASTECIMENTO && it.ml > 0 && (it.combustivel == Combustivel.ETANOL) == etanol }
+        .maxWithOrNull(compareBy({ it.dia }, { it.id }))?.let { it.valor * 1000.0 / it.ml }
+    val g = preco(false) ?: return null
+    val a = preco(true) ?: return null
+    val t = trechos(registros)
+    val kmlG = kmPorLitro(t.filter { it.etanol == false }) ?: return null
+    val kmlA = kmPorLitro(t.filter { it.etanol == true }) ?: (kmlG * 0.7)
+    return Comparacao(g / kmlG, a / kmlA, a)
+}
+
+data class Mes(val registros: List<Registro>, val total: Long, val km: Int, val porKm: Double?, val kml: Double?, val partes: List<Pair<String, Long>>)
+
+fun grupo(r: Registro) = when (r.tipo) {
+    Tipo.ABASTECIMENTO -> "Gasolina"
+    Tipo.SERVICO -> "Oficina"
+    Tipo.GASTO -> (r.categoria ?: Categoria.OUTRO).nome
+}
+
+fun resumo(registros: List<Registro>, mes: YearMonth): Mes {
+    val ini = mes.atDay(1).toEpochDay()
+    val fim = mes.atEndOfMonth().toEpochDay()
+    val doMes = registros.filter { it.dia in ini..fim }
+    val total = doMes.sumOf { it.valor }
+    // Do último km conhecido antes do mês até o último do mês.
+    val antes = registros.filter { it.dia < ini }.mapNotNull { it.km }.maxOrNull()
+    val dentro = doMes.mapNotNull { it.km }
+    val km = if (dentro.isEmpty()) 0 else (dentro.max() - (antes ?: dentro.min())).coerceAtLeast(0)
+    val t = trechos(registros)
+    return Mes(
+        doMes, total, km,
+        porKm = if (km >= 100) total.toDouble() / km else null,
+        kml = kmPorLitro(t.filter { it.dia in ini..fim }) ?: kmPorLitro(t),
+        partes = doMes.groupBy(::grupo).map { (nome, lista) -> nome to lista.sumOf { it.valor } }.filter { it.second > 0 }.sortedByDescending { it.second },
+    )
+}
+
+private val BR = Locale.forLanguageTag("pt-BR")
+fun reais(centavos: Long): String = NumberFormat.getCurrencyInstance(BR).format(centavos / 100.0).replace(' ', ' ')
+fun numero(n: Int): String = NumberFormat.getIntegerInstance(BR).format(n)
+fun decimal(v: Double, casas: Int = 0): String = NumberFormat.getNumberInstance(BR).apply { minimumFractionDigits = casas; maximumFractionDigits = casas }.format(v)
+fun litros(ml: Int) = decimal(ml / 1000.0, 2) + " L"
+
+private val CURTA = DateTimeFormatter.ofPattern("d MMM", BR)
+private val LONGA = DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM", BR)
+private val COM_ANO = DateTimeFormatter.ofPattern("d MMM yyyy", BR)
+fun curta(d: LocalDate) = d.format(CURTA).replace(".", "")
+fun longa(d: LocalDate) = d.format(LONGA)
+fun comAno(d: LocalDate) = d.format(COM_ANO).replace(".", "")
+fun nomeDoMes(m: YearMonth) = m.format(DateTimeFormatter.ofPattern("MMMM yyyy", BR)).replaceFirstChar { it.uppercase() }

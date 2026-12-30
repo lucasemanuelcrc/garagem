@@ -1,0 +1,118 @@
+package app.prumo.garagem
+
+import android.content.Context
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Delete
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.Upsert
+import java.io.File
+
+enum class Cilindrada(val rotulo: String, val curto: String) {
+    PEQUENA("até 125", "125"), MEDIA("150 a 160", "160"), GRANDE("250 a 300", "300"), MAIOR("400 ou mais", "400+")
+}
+
+enum class Tipo { ABASTECIMENTO, SERVICO, GASTO }
+enum class Combustivel(val nome: String) { GASOLINA("Gasolina"), ADITIVADA("Aditivada"), ETANOL("Etanol") }
+enum class Categoria(val nome: String) { EQUIPAMENTO("Equipamento"), PAPELADA("Papelada"), OUTRO("Outro") }
+
+/** Há uma moto só, sempre com id 1. Os dias são contados desde 1970-01-01. */
+@Entity
+data class Moto(
+    @PrimaryKey val id: Int = 1,
+    val apelido: String,
+    val cilindrada: Cilindrada,
+    val km: Int,
+    /** Quando o km foi informado pela última vez. */
+    val kmDia: Long,
+    val ano: Int? = null,
+    val desde: Long,
+    val foto: String? = null,
+)
+
+/** O que precisa de manutenção, e de quanto em quanto. */
+@Entity
+data class Item(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val nome: String,
+    /** O que fazer, para o título da tela Hoje. */
+    val acao: String,
+    val km: Int?,
+    val meses: Int? = null,
+)
+
+/** Tudo o que aconteceu com a moto. */
+@Entity
+data class Registro(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val tipo: Tipo,
+    val dia: Long,
+    val km: Int? = null,
+    /** Em centavos. */
+    val valor: Long,
+    val nome: String,
+    val itemId: Long? = null,
+    /** Mililitros, só no abastecimento. */
+    val ml: Int = 0,
+    val combustivel: Combustivel? = null,
+    val cheio: Boolean = false,
+    val categoria: Categoria? = null,
+    /** Nome do arquivo da nota em [pastaDeFotos]. */
+    val foto: String? = null,
+)
+
+@Entity
+data class Documento(@PrimaryKey(autoGenerate = true) val id: Long = 0, val nome: String, val vence: Long)
+
+/** Uma leitura de tudo: a tela, o widget e os lembretes partem dela. */
+data class Estado(val moto: Moto?, val itens: List<Item>, val registros: List<Registro>, val documentos: List<Documento>)
+
+@Dao
+interface Consultas {
+    @Query("SELECT * FROM Moto WHERE id = 1") fun moto(): Moto?
+    @Query("SELECT * FROM Item ORDER BY id") fun itens(): List<Item>
+    @Query("SELECT * FROM Registro ORDER BY dia DESC, id DESC") fun registros(): List<Registro>
+    @Query("SELECT * FROM Documento ORDER BY vence") fun documentos(): List<Documento>
+
+    @Upsert fun salvar(m: Moto)
+    @Upsert fun salvar(i: Item)
+    @Upsert fun salvar(r: Registro)
+    @Upsert fun salvar(d: Documento)
+    @Delete fun apagar(i: Item)
+    @Delete fun apagar(r: Registro)
+    @Delete fun apagar(d: Documento)
+}
+
+@Database(entities = [Moto::class, Item::class, Registro::class, Documento::class], version = 1)
+abstract class Banco : RoomDatabase() {
+    abstract fun consultas(): Consultas
+
+    companion object {
+        @Volatile private var unico: Banco? = null
+        fun de(c: Context): Banco = unico ?: synchronized(this) {
+            unico ?: Room.databaseBuilder(c.applicationContext, Banco::class.java, "garagem").build().also { unico = it }
+        }
+    }
+}
+
+fun Banco.ler(): Estado = consultas().run { Estado(moto(), itens(), registros(), documentos()) }
+
+/** Cria a moto e os itens sugeridos para a cilindrada. */
+fun Banco.comecar(moto: Moto) = runInTransaction {
+    consultas().salvar(moto)
+    itensSugeridos(moto.cilindrada).forEach { consultas().salvar(it) }
+}
+
+/** Guarda um registro e adianta o km da moto, se ele for maior. */
+fun Banco.registrar(r: Registro, hoje: Long) = runInTransaction {
+    val c = consultas()
+    c.salvar(r)
+    val m = c.moto() ?: return@runInTransaction
+    if (r.km != null && r.km > m.km) c.salvar(m.copy(km = r.km, kmDia = hoje))
+}
+
+fun pastaDeFotos(c: Context) = File(c.filesDir, "fotos").apply { mkdirs() }
