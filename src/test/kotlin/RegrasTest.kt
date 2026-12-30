@@ -35,6 +35,13 @@ class RegrasTest {
         assertEquals(12000, kmCorrigido(12000, null, null, emptyList()))
     }
 
+    @Test fun dataDeOutroAnoDizOAno() {
+        val hoje = LocalDate.of(2026, 12, 30)
+        assertEquals("3 mar", curta(LocalDate.of(2026, 3, 3), hoje))
+        assertEquals("3 mar 2027", curta(LocalDate.of(2027, 3, 3), hoje))
+        assertEquals("quarta-feira, 3 de março de 2027", longa(LocalDate.of(2027, 3, 3), hoje))
+    }
+
     @Test fun contaNoSingularENoPlural() {
         assertEquals("1 dia", quantos(1, "dia", "dias"))
         assertEquals("1.000 dias", quantos(1000, "dia", "dias"))

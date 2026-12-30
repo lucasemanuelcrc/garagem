@@ -87,8 +87,9 @@ object Lembretes {
         n.createNotificationChannel(NotificationChannel(CANAL_KM, "Perguntar o km", NotificationManager.IMPORTANCE_DEFAULT))
         // O canal único das versões anteriores.
         n.deleteNotificationChannel("lembretes")
-        fun base(a: Aviso, canal: String = CANAL_VENCE) = Notification.Builder(c, canal).setSmallIcon(R.drawable.aviso).setContentTitle(a.titulo).setContentText(a.texto)
-            .setCategory(Notification.CATEGORY_REMINDER).setContentIntent(abrir(c)).setAutoCancel(true)
+        // Tocar leva aonde o assunto está: o que vence em Revisões, o km na tela de atualizar.
+        fun base(a: Aviso, canal: String = CANAL_VENCE, ir: String = IR_REVISOES) = Notification.Builder(c, canal).setSmallIcon(R.drawable.aviso).setContentTitle(a.titulo).setContentText(a.texto)
+            .setCategory(Notification.CATEGORY_REMINDER).setContentIntent(abrir(c, ir)).setAutoCancel(true)
         fun acao(nome: String, p: PendingIntent) = Notification.Action.Builder(null, nome, p)
         val todos = avisos(e, LocalDate.now())
         val vence = Preferencias.avisaVence(c)
@@ -103,7 +104,7 @@ object Lembretes {
                 .build(),
         )
         if (papel == null) n.cancel(AVISO_PAPEL) else n.notify(AVISO_PAPEL, base(papel).build())
-        if (km == null) n.cancel(AVISO_KM) else n.notify(AVISO_KM, base(km, CANAL_KM).addAction(respostaDeKm(c)).build())
+        if (km == null) n.cancel(AVISO_KM) else n.notify(AVISO_KM, base(km, CANAL_KM, IR_KM).addAction(respostaDeKm(c)).build())
     }
 }
 

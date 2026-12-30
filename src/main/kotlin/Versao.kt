@@ -5,6 +5,7 @@ package app.prumo.garagem
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -92,6 +93,7 @@ private fun instalada(c: Context) = c.packageManager.getPackageInfo(c.packageNam
 
 private fun baixar(c: Context, v: Versao) {
     runCatching { c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(v.apk))) }
+        .onFailure { Toast.makeText(c, "Não achei um navegador para baixar.", Toast.LENGTH_LONG).show() }
 }
 
 /** Só aparece quando há uma versão mais nova que a instalada; tocar baixa o APK pelo navegador. */

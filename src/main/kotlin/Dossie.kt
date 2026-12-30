@@ -35,11 +35,11 @@ fun gerarDossie(c: Context, moto: Moto, servicos: List<Registro>): File {
 
     try {
         nova()
-        tela.drawText("Histórico de ${moto.apelido}", MARGEM, y, titulo)
+        tela.drawText(if (moto.apelido == "Sua moto") "Histórico da moto" else "Histórico de ${moto.apelido}", MARGEM, y, titulo)
         y += 20
         tela.drawText("${moto.cilindrada.curto} cc${moto.ano?.let { " · $it" }.orEmpty()} · ${numero(moto.km)} km em ${comAno(LocalDate.now())}", MARGEM, y, fraca)
         y += 16
-        tela.drawText("${servicos.size} serviços · ${reais(servicos.sumOf { it.valor })} · anotado no app garagem", MARGEM, y, fraca)
+        tela.drawText("${quantos(servicos.size, "serviço", "serviços")} · ${reais(servicos.sumOf { it.valor })} · anotado no app garagem", MARGEM, y, fraca)
         y += 30
         val ordem = servicos.sortedWith(compareBy({ it.dia }, { it.id }))
         ordem.forEach { r ->

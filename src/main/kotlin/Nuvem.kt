@@ -186,7 +186,8 @@ object Nuvem {
                 throw e
             } catch (e: Exception) {
                 Log.w("garagem", "nuvem", e)
-                situacao = if (porSubir) NAO_SUBIU else salvaQuando(c).ifEmpty { NAO_SUBIU }
+                // A cópia veio de um app mais novo: insistir não resolve.
+                situacao = if (e is CopiaRecusada) "Atualize o app" else if (porSubir) NAO_SUBIU else salvaQuando(c).ifEmpty { NAO_SUBIU }
                 false
             }
         }

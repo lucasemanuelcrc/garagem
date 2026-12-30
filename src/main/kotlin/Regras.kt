@@ -148,8 +148,9 @@ fun litros(ml: Int) = decimal(ml / 1000.0, 2) + " L"
 private val CURTA = DateTimeFormatter.ofPattern("d MMM", BR)
 private val LONGA = DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM", BR)
 private val COM_ANO = DateTimeFormatter.ofPattern("d MMM yyyy", BR)
-fun curta(d: LocalDate) = d.format(CURTA).replace(".", "")
-fun longa(d: LocalDate) = d.format(LONGA)
+/** Fora do ano de [hoje], a data diz o ano: "3 mar" e "3 mar 2025" não são o mesmo dia. */
+fun curta(d: LocalDate, hoje: LocalDate = LocalDate.now()) = if (d.year == hoje.year) d.format(CURTA).replace(".", "") else comAno(d)
+fun longa(d: LocalDate, hoje: LocalDate = LocalDate.now()) = d.format(LONGA) + if (d.year == hoje.year) "" else " de ${d.year}"
 fun comAno(d: LocalDate) = d.format(COM_ANO).replace(".", "")
 /** "1 dia", "2 dias". */
 fun quantos(n: Int, um: String, varios: String) = "${numero(n)} ${if (n == 1) um else varios}"
@@ -172,7 +173,7 @@ fun juntar(partes: List<String>): String =
 /** O que dizer antes de apagar um registro: a pergunta, o destaque e o que se perde. */
 fun avisoDeApagar(r: Registro, hoje: LocalDate): Triple<String, String, String> {
     val d = LocalDate.ofEpochDay(r.dia)
-    val quando = if (d.year == hoje.year) curta(d) else comAno(d)
+    val quando = curta(d, hoje)
     val (pergunta, destaque, linhas) = when (r.tipo) {
         Tipo.ABASTECIMENTO -> Triple(
             "Apagar este abastecimento?", reais(r.valor),

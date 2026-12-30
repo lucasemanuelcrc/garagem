@@ -55,6 +55,7 @@ import java.util.UUID
 const val IR = "ir"
 const val IR_ABASTECER = "abastecer"
 const val IR_KM = "km"
+const val IR_REVISOES = "revisoes"
 
 private const val ABERTA = "aberta"
 private const val PREENCHIDO = "preenchido"
@@ -99,6 +100,10 @@ class MainActivity : ComponentActivity() {
     private var aberta by mutableStateOf<Aberta?>(null)
     private var preenchido = false
     private var voltas by mutableIntStateOf(0)
+    /** Um aviso pediu uma aba. */
+    private var irPara by mutableStateOf<Aba?>(null)
+
+    private fun abaDe(ir: String?) = Aba.REVISOES.takeIf { ir == IR_REVISOES }
 
     override fun onStart() {
         super.onStart()
@@ -135,7 +140,10 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         // Um formulário com algo preenchido fica: quem chegou pelo widget não perde o que digitou.
-        if (aberta == null || !preenchido) aberta = telaDe(intent.getStringExtra(IR)) ?: aberta
+        if (aberta != null && preenchido) return
+        val ir = intent.getStringExtra(IR)
+        irPara = abaDe(ir)
+        aberta = if (irPara != null) null else telaDe(ir) ?: aberta
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -148,6 +156,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         preenchido = savedInstanceState?.getBoolean(PREENCHIDO) == true
         aberta = telaDe(if (savedInstanceState == null) intent.getStringExtra(IR) else savedInstanceState.getString(ABERTA))
+        if (savedInstanceState == null) irPara = abaDe(intent.getStringExtra(IR))
         Preferencias.ler(this)
         Nuvem.ligar(applicationContext)
         enableEdgeToEdge()
@@ -190,6 +199,9 @@ class MainActivity : ComponentActivity() {
         }
         var aba by rememberSaveable { mutableStateOf(Aba.HOJE) }
         var mais by remember { mutableStateOf(false) }
+        LaunchedEffect(irPara) {
+            irPara?.let { aba = it; irPara = null }
+        }
         // Filtros e rolagem de cada aba continuam como estavam ao voltar.
         val guardado = rememberSaveableStateHolder()
         val acoes = Acoes({ o -> mudar(o = o) }, { o, depois -> mudar(depois, o) }, { preenchido = it }) { aberta = it }

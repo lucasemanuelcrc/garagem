@@ -17,6 +17,8 @@ import kotlin.math.ceil
 
 private fun hoje() = LocalDate.now().toEpochDay()
 
+// Sem escolher a data (nulo), vale o dia em que se salva, mesmo que a meia-noite passe com a tela aberta.
+
 private fun apagarFoto(c: Context, foto: String?) {
     foto?.let { File(pastaDeFotos(c), it).delete() }
 }
@@ -72,19 +74,20 @@ fun TelaAbastecer(e: Estado, moto: Moto, acoes: Acoes, fechar: () -> Unit) {
     var preco by rememberSaveable { mutableStateOf(ultimoPreco(combustivel)) }
     var km by rememberSaveable { mutableStateOf(moto.km.toString()) }
     var cheio by rememberSaveable { mutableStateOf(true) }
-    var dia by rememberSaveable { mutableLongStateOf(hoje()) }
+    var escolha by rememberSaveable { mutableStateOf<Long?>(null) }
+    val dia = escolha ?: hoje()
     val pago = valor.toLongOrNull() ?: 0
     val porLitro = preco.toLongOrNull() ?: 0
     val ml = if (porLitro > 0) Math.round(pago * 1000.0 / porLitro).toInt() else 0
     val painel = km.toIntOrNull() ?: 0
 
-    val perda = if (!mudou(combustivel, valor, preco, km, cheio, dia)) null else Perda(
+    val perda = if (!mudou(combustivel, valor, preco, km, cheio, escolha)) null else Perda(
         "Abastecimento",
         painel.takeIf { it > 0 }?.let { "${numero(it)} km" }, pago.takeIf { it > 0 }?.let { reais(it) },
     )
     Registrando("Abastecer", saida(perda, acoes, fechar), fechar, ml > 0 && painel > 0, { depois ->
         val r = Registro(
-            tipo = Tipo.ABASTECIMENTO, dia = dia, km = painel, valor = pago, nome = combustivel.nome,
+            tipo = Tipo.ABASTECIMENTO, dia = escolha ?: hoje(), km = painel, valor = pago, nome = combustivel.nome,
             ml = ml, combustivel = combustivel, cheio = cheio,
         )
         acoes.gravar({ registrar(r, hoje()) }, depois)
@@ -93,10 +96,10 @@ fun TelaAbastecer(e: Estado, moto: Moto, acoes: Acoes, fechar: () -> Unit) {
         Cartao {
             Texto("Quanto você pagou", 12, cores.fraca)
             Digitos(valor, { valor = it }, { reais(it) }, "Quanto você pagou", 48, Modifier.fillMaxWidth().padding(bottom = 8.dp))
-            Campo("Preço do litro") { Digitos(preco, { preco = it }, { reais(it) }, "Preço do litro", maximo = 4, modifier = Modifier.width(120.dp)) }
+            Campo(if (preco.isNotEmpty() && preco == ultimoPreco(combustivel)) "Preço do litro · o último" else "Preço do litro") { Digitos(preco, { preco = it }, { reais(it) }, "Preço do litro", maximo = 4, modifier = Modifier.width(120.dp)) }
             Campo("Litros · calculado") { Texto(litros(ml), 14, peso = FontWeight.SemiBold) }
             Campo("Km no painel") { Digitos(km, { km = it }, { numero(it.toInt()) }, "Km no painel", modifier = Modifier.width(120.dp)) }
-            CampoData("Quando", dia) { dia = it }
+            CampoData("Quando", dia) { escolha = it }
             Campo("Enchi o tanque") { Chave(cheio, "Enchi o tanque") { cheio = it } }
         }
         comparar(e.registros)?.let {
@@ -127,13 +130,14 @@ fun TelaManutencao(e: Estado, moto: Moto, itemId: Long?, acoes: Acoes, fechar: (
     var nome by rememberSaveable { mutableStateOf("") }
     var km by rememberSaveable { mutableStateOf(moto.km.toString()) }
     var valor by rememberSaveable { mutableStateOf("") }
-    var dia by rememberSaveable { mutableLongStateOf(hoje()) }
+    var escolha by rememberSaveable { mutableStateOf<Long?>(null) }
+    val dia = escolha ?: hoje()
     var foto by rememberSaveable { mutableStateOf<String?>(null) }
     val escolhido = e.itens.firstOrNull { it.id == item }
     val painel = km.toIntOrNull() ?: 0
 
     val c = LocalContext.current
-    val perda = if (!mudou(item, nome, km, valor, dia, foto)) null else Perda(
+    val perda = if (!mudou(item, nome, km, valor, escolha, foto)) null else Perda(
         escolhido?.nome ?: nome.trim().ifEmpty { "Manutenção" },
         painel.takeIf { it > 0 }?.let { "${numero(it)} km" },
         valor.toLongOrNull()?.takeIf { it > 0 }?.let { reais(it) },
@@ -143,7 +147,7 @@ fun TelaManutencao(e: Estado, moto: Moto, itemId: Long?, acoes: Acoes, fechar: (
     val descartar = { apagarFoto(c, foto); fechar() }
     Registrando("Manutenção", saida(perda, acoes, descartar), fechar, painel > 0 && (escolhido != null || nome.isNotBlank()), { depois ->
         val r = Registro(
-            tipo = Tipo.SERVICO, dia = dia, km = painel, valor = valor.toLongOrNull() ?: 0,
+            tipo = Tipo.SERVICO, dia = escolha ?: hoje(), km = painel, valor = valor.toLongOrNull() ?: 0,
             nome = escolhido?.nome ?: nome.trim(), itemId = escolhido?.id, foto = foto,
         )
         acoes.gravar({ registrar(r, hoje()) }, depois)
@@ -154,7 +158,7 @@ fun TelaManutencao(e: Estado, moto: Moto, itemId: Long?, acoes: Acoes, fechar: (
             Texto("Km no painel", 12, cores.fraca)
             Digitos(km, { km = it }, { numero(it.toInt()) }, "Km no painel", 48, Modifier.fillMaxWidth().padding(bottom = 8.dp))
             if (escolhido == null) Campo("O que foi") { Escrita(nome, { nome = it }, "escreva", Modifier.width(180.dp), direita = true) }
-            CampoData("Quando", dia) { dia = it }
+            CampoData("Quando", dia) { escolha = it }
             Campo("Quanto custou") { Digitos(valor, { valor = it }, { reais(it) }, "Quanto custou", modifier = Modifier.width(120.dp)) }
             CampoFoto(foto) { foto = it }
         }
@@ -175,16 +179,17 @@ fun TelaGasto(acoes: Acoes, fechar: () -> Unit) {
     var categoria by rememberSaveable { mutableStateOf(Categoria.EQUIPAMENTO) }
     var nome by rememberSaveable { mutableStateOf("") }
     var valor by rememberSaveable { mutableStateOf("") }
-    var dia by rememberSaveable { mutableLongStateOf(hoje()) }
+    var escolha by rememberSaveable { mutableStateOf<Long?>(null) }
+    val dia = escolha ?: hoje()
     var foto by rememberSaveable { mutableStateOf<String?>(null) }
     val pago = valor.toLongOrNull() ?: 0
 
-    val perda = if (!mudou(categoria, nome, valor, dia, foto)) null else Perda(
+    val perda = if (!mudou(categoria, nome, valor, escolha, foto)) null else Perda(
         nome.trim().ifEmpty { categoria.nome }, pago.takeIf { it > 0 }?.let { reais(it) }, "a foto da nota".takeIf { foto != null },
     )
     val descartar = { apagarFoto(c, foto); fechar() }
     Registrando("Outro gasto", saida(perda, acoes, descartar), fechar, pago > 0, { depois ->
-        val r = Registro(tipo = Tipo.GASTO, dia = dia, valor = pago, nome = nome.trim().ifEmpty { categoria.nome }, categoria = categoria, foto = foto)
+        val r = Registro(tipo = Tipo.GASTO, dia = escolha ?: hoje(), valor = pago, nome = nome.trim().ifEmpty { categoria.nome }, categoria = categoria, foto = foto)
         acoes.gravar({ registrar(r, hoje()) }, depois)
     }) {
         Escolhas(Categoria.entries, categoria, { it.nome }) { categoria = it }
@@ -192,7 +197,7 @@ fun TelaGasto(acoes: Acoes, fechar: () -> Unit) {
             Texto("Quanto foi", 12, cores.fraca)
             Digitos(valor, { valor = it }, { reais(it) }, "Quanto foi", 48, Modifier.fillMaxWidth().padding(bottom = 8.dp))
             Campo("O que foi") { Escrita(nome, { nome = it }, "escreva", Modifier.width(180.dp), direita = true) }
-            CampoData("Quando", dia) { dia = it }
+            CampoData("Quando", dia) { escolha = it }
             CampoFoto(foto) { foto = it }
         }
     }
