@@ -35,6 +35,9 @@ data class Moto(
     val ano: Int? = null,
     val desde: Long,
     val foto: String? = null,
+    /** Marca e modelo, da lista ou escrito. O apelido é da pessoa; este vai para o dossiê. */
+    val modelo: String? = null,
+    @ColumnInfo(defaultValue = "URBANA") val desenho: Desenho = Desenho.URBANA,
 )
 
 /** O que precisa de manutenção, e de quanto em quanto. */
@@ -116,7 +119,22 @@ fun Banco.ler(): Estado = consultas().run { Estado(moto(), itens(), registros(),
 fun Banco.comecar(moto: Moto) = runInTransaction {
     if (consultas().moto() != null) return@runInTransaction
     consultas().salvar(moto)
-    itensSugeridos(moto.cilindrada).forEach { consultas().salvar(it) }
+    itensPara(moto).forEach { consultas().salvar(it) }
+}
+
+/** Salva o que foi editado. Trocando para uma moto sem corrente, ou de volta, o cuidado acompanha. */
+fun Banco.trocarMoto(nova: Moto) = runInTransaction {
+    val c = consultas()
+    val antes = c.moto()
+    c.salvar(nova)
+    if (antes == null || antes.modelo == nova.modelo) return@runInTransaction
+    val corrente = c.itens().firstOrNull { it.nome == "Corrente" }
+    if (!temCorrente(nova.modelo)) {
+        // Com serviço anotado, o item fica: é histórico.
+        if (corrente != null && c.registros().none { it.itemId == corrente.id }) c.apagar(corrente)
+    } else if (!temCorrente(antes.modelo) && corrente == null) {
+        itensPara(nova).firstOrNull { it.nome == "Corrente" }?.let { c.salvar(it) }
+    }
 }
 
 /** Guarda um registro e adianta o km da moto, se ele for maior. */

@@ -35,7 +35,7 @@ fun TelaMoto(e: Estado, moto: Moto, acoes: Acoes) {
     Pagina {
         Cabecalho(moto.apelido, "editar", depois = { Engrenagem { acoes.abrir(Aberta.Ajustes) } }) { editar = true }
         Texto(
-            listOfNotNull("${moto.cilindrada.curto} cc", moto.ano?.toString(), "na garagem desde ${comAno(LocalDate.ofEpochDay(moto.desde))}").joinToString(" · "),
+            listOfNotNull(moto.modelo?.takeIf { it != moto.apelido }, "${moto.cilindrada.curto} cc", moto.ano?.toString(), "na garagem desde ${comAno(LocalDate.ofEpochDay(moto.desde))}").joinToString(" · "),
             12, cores.fraca,
         )
         val trocarFoto = rememberEscolherFoto { nova ->
@@ -102,18 +102,42 @@ fun EditarMoto(moto: Moto, acoes: Acoes, fechar: () -> Unit) {
     var apelido by rememberSaveable { mutableStateOf(moto.apelido) }
     var ano by rememberSaveable { mutableStateOf(moto.ano?.toString().orEmpty()) }
     var cilindrada by rememberSaveable { mutableStateOf(moto.cilindrada) }
-    val perda = if (!mudou(apelido, ano, cilindrada)) null
-    else Perda(apelido.trim().ifEmpty { "Sua moto" }, ano.ifEmpty { null }, "${cilindrada.curto} cc")
+    var modelo by rememberSaveable { mutableStateOf(moto.modelo.orEmpty()) }
+    var desenho by rememberSaveable { mutableStateOf(moto.desenho) }
+    var escolhendo by rememberSaveable { mutableStateOf(false) }
+    val perda = if (!mudou(apelido, ano, cilindrada, modelo, desenho)) null
+    else Perda(apelido.trim().ifEmpty { "Sua moto" }, modelo.ifEmpty { null }, ano.ifEmpty { null }, "${cilindrada.curto} cc")
     Folha(fechar, perda) {
+    if (escolhendo) {
+        Cabecalho("Qual é a sua moto?", "✕") { escolhendo = false }
+        EscolherModelo {
+            // O apelido que era só o nome do modelo anterior acompanha a troca.
+            val anterior = MODELOS.firstOrNull { m -> m.completo == modelo }?.nome ?: modelo
+            if (apelido.isBlank() || apelido == "Sua moto" || apelido == anterior) apelido = it.nome
+            modelo = it.completo
+            cilindrada = it.cilindrada
+            desenho = it.desenho
+            escolhendo = false
+        }
+        return@Folha
+    }
     Texto("Sua moto", 22, modifier = Modifier.padding(bottom = 12.dp), peso = FontWeight.SemiBold)
+    Campo("Marca e modelo") { Escrita(modelo, { modelo = it }, "não informado", Modifier.width(200.dp), direita = true) }
+    Toque("Escolher da lista", Modifier.align(Alignment.End), cores.verde) { escolhendo = true }
     Campo("Apelido") { Escrita(apelido, { apelido = it }, "Sua moto", Modifier.width(180.dp), direita = true) }
     Campo("Ano") { Digitos(ano, { ano = it }, { if (it == 0L) "—" else it.toString() }, "Ano", modifier = Modifier.width(90.dp), maximo = 4) }
     Texto("Cilindrada", 12, cores.fraca, Modifier.padding(top = 12.dp, bottom = 8.dp))
     Escolhas(Cilindrada.entries, cilindrada, { it.rotulo }) { cilindrada = it }
+    Texto("Desenho", 12, cores.fraca, Modifier.padding(top = 16.dp, bottom = 8.dp))
+    Escolhas(Desenho.entries, desenho, { it.nome }) { desenho = it }
+    if (!temCorrente(modelo) && temCorrente(moto.modelo)) Texto("A sua não tem corrente: o cuidado \"Corrente\" sai de Revisões, se nunca foi anotado.", 13, cores.fraca, Modifier.padding(top = 16.dp))
     Botao("Salvar", Modifier.padding(top = 16.dp)) {
         // Os intervalos já ajustados não mudam com a cilindrada.
-        val nova = moto.copy(apelido = apelido.trim().ifEmpty { "Sua moto" }, ano = ano.toIntOrNull(), cilindrada = cilindrada)
-        acoes.gravar({ consultas().salvar(nova) }) { if (it) fechar() }
+        val nova = moto.copy(
+            apelido = apelido.trim().ifEmpty { "Sua moto" }, ano = ano.toIntOrNull(), cilindrada = cilindrada,
+            modelo = modelo.trim().ifEmpty { null }, desenho = desenho,
+        )
+        acoes.gravar({ trocarMoto(nova) }) { if (it) fechar() }
     }
     }
 }

@@ -66,7 +66,7 @@ fun TelaAjuda(fechar: () -> Unit) {
 
 /** Três passos: anotar, saber o que vence, provar na venda. */
 @Composable
-fun TelaApresentacao(fechar: () -> Unit) {
+fun TelaApresentacao(desenho: Desenho, fechar: () -> Unit) {
     val paginas = rememberPagerState { 3 }
     val escopo = rememberCoroutineScope()
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -82,7 +82,7 @@ fun TelaApresentacao(fechar: () -> Unit) {
                     if (cabe) Box(Modifier.fillMaxWidth().height(altura - 190.dp), Alignment.Center) {
                         val visivel = paginas.currentPage == i
                         when (i) {
-                            0 -> ArteFio(visivel)
+                            0 -> if (visivel) FioMoto(desenho, minOf(260.dp, (altura - 250.dp) * (188f / 104f)), Modifier.fillMaxWidth().fillMaxHeight(0.8f))
                             1 -> ArteParadas(visivel)
                             else -> ArtePapel(visivel)
                         }
@@ -106,18 +106,6 @@ fun TelaApresentacao(fechar: () -> Unit) {
         }
         // O lugar do "Pular" continua na última, para o botão não pular de altura.
         if (ultima) Spacer(Modifier.height(48.dp)) else Toque("Pular", aoTocar = fechar)
-    }
-}
-
-@Composable
-private fun ArteFio(visivel: Boolean) {
-    val angulo = remember { Animatable(0f) }
-    LaunchedEffect(visivel) {
-        if (visivel) { angulo.snapTo(14f); angulo.animateTo(0f, spring(dampingRatio = 0.2f, stiffness = 60f)) }
-    }
-    Column(Modifier.fillMaxHeight(0.8f), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.width(2.dp).weight(1f).background(LASER))
-        Box(Modifier.graphicsLayer { rotationZ = angulo.value; transformOrigin = TransformOrigin(0.5f, 0f) }) { Peso(68.dp) }
     }
 }
 

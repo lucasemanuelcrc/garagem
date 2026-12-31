@@ -48,17 +48,15 @@ private fun rememberNaConta(): (suspend () -> Unit, () -> Unit) -> Unit {
 fun TelaEntrar(pronto: () -> Unit) {
     val tela = LocalActivity.current
     val naConta = rememberNaConta()
-    val angulo = remember { Animatable(14f) }
-    LaunchedEffect(Unit) { angulo.animateTo(0f, spring(dampingRatio = 0.2f, stiffness = 60f)) }
     Column(Modifier.fillMaxSize().background(cores.fundo).navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val altura = maxHeight
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Arrangement.Bottom, Alignment.CenterHorizontally) {
                 // Sem altura para o desenho, fica só o texto.
-                if (altura > 420.dp && !letraGrande()) Column(Modifier.height(altura - 190.dp).padding(bottom = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.width(2.dp).weight(1f).background(LASER))
-                    Box(Modifier.graphicsLayer { rotationZ = angulo.value; transformOrigin = TransformOrigin(0.5f, 0f) }) { Peso(68.dp) }
-                }
+                if (altura > 420.dp && !letraGrande()) FioMoto(
+                    Desenho.URBANA, minOf(260.dp, (altura - 250.dp) * (188f / 104f)),
+                    Modifier.fillMaxWidth().height(altura - 190.dp).padding(bottom = 40.dp),
+                )
                 Texto("Sua garagem em\nqualquer celular", 32, modifier = Modifier.fillMaxWidth().statusBarsPadding(), peso = FontWeight.SemiBold, centro = true, encolhe = true)
                 Texto(
                     "Entre com o Google para guardar uma cópia dos registros. As fotos ficam neste aparelho.",

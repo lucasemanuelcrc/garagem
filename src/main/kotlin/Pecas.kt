@@ -110,20 +110,6 @@ fun Marca() = Row(verticalAlignment = Alignment.CenterVertically) {
     Texto("garagem", 20, modifier = Modifier.padding(start = 7.dp), peso = FontWeight.SemiBold)
 }
 
-/** O peso do prumo, na ponta do fio. */
-@Composable
-fun Peso(largura: Dp) {
-    val p = remember { caminho("M11 47h18v8H11zM6 58h28l4 8-18 33L2 66z") }
-    val cor = cores.tinta
-    Canvas(Modifier.width(largura).height(largura * (52f / 36f))) {
-        scale(size.width / 36f, pivot = androidx.compose.ui.geometry.Offset.Zero) {
-            drawContext.transform.translate(-2f, -47f)
-            drawPath(p, cor)
-            drawContext.transform.translate(2f, 47f)
-        }
-    }
-}
-
 @Composable
 fun Chip(texto: String, modifier: Modifier = Modifier, descricao: String? = null, aoTocar: () -> Unit) {
     val toque = remember { MutableInteractionSource() }
@@ -399,7 +385,7 @@ fun Descartar(perda: Perda, continuar: () -> Unit, descartar: () -> Unit) = Conf
     "Descartar", "Continuar preenchendo", torto = false, continuar, aoConfirmar = descartar,
 )
 
-/** A folha de confirmar: o prumo balança até parar, torto quando algo vai ser apagado. */
+/** A folha de confirmar: a moto balança no fio até parar, torta quando algo vai ser apagado. */
 @Composable
 fun Confirmar(
     pergunta: String, nome: String, detalhe: String, sim: String, nao: String,
@@ -410,14 +396,13 @@ fun Confirmar(
     Botao(sim, aoTocar = aoConfirmar)
     Toque(nao, aoTocar = aoFechar)
 }) {
-    // O prumo é enfeite: sem altura para ele, sai.
+    // O desenho é enfeite: sem altura para ele, sai.
     val folga = alturaUtil() >= 440
     val angulo = remember { Animatable(if (torto) -18f else 22f) }
     LaunchedEffect(Unit) { angulo.animateTo(if (torto) 14f else 0f, spring(dampingRatio = 0.2f, stiffness = 60f)) }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (folga) {
-            Box(Modifier.width(2.dp).height(30.dp).background(LASER))
-            Box(Modifier.graphicsLayer { rotationZ = angulo.value; transformOrigin = TransformOrigin(0.5f, 0f) }) { Peso(52.dp) }
+        if (folga) Box(Modifier.graphicsLayer { rotationZ = angulo.value; transformOrigin = TransformOrigin(0.5f, 0f) }) {
+            FioMoto(Desenho.URBANA, 120.dp, Modifier.width(120.dp).height(alturaDaMoto(120.dp) + 20.dp), cores.cartao, animar = false)
         }
         Texto(pergunta, 15, cores.fraca, Modifier.padding(top = 18.dp), centro = true)
         Texto(nome, 30, modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 10.dp), peso = FontWeight.SemiBold, centro = true, encolhe = true)

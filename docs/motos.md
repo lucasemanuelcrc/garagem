@@ -1,8 +1,8 @@
 # Motos da lista pronta
 
 Levantamento de 30/12/2026. Os nomes vêm de páginas de notícias sobre a linha 2026 no Brasil; a
-cilindrada (aproximada), o tipo e a corrente não vieram dessas páginas. Não é lista oficial: confira antes
-de virar código. **Sem corrente** quer dizer correia ou cardã, e nesses casos o app não cria o cuidado
+cilindrada (aproximada), o tipo e a corrente não vieram dessas páginas. Não é lista oficial: confira. O app
+usa a cópia desta tabela em src/main/kotlin/Modelos.kt. **Sem corrente** quer dizer correia ou cardã, e nesses casos o app não cria o cuidado
 "Corrente".
 
 ## Honda

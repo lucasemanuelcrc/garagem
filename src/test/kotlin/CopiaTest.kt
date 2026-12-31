@@ -41,6 +41,12 @@ class CopiaTest {
         assertEquals(true, paraJson(estado, 1).contains("\"formato\":1"))
     }
 
+    @Test fun modeloEDesenhoVaoJunto() {
+        val com = estado.copy(moto = estado.moto!!.copy(modelo = "Yamaha NMax 160", desenho = Desenho.SCOOTER))
+        assertEquals(com, deJson(paraJson(com, 1)).estado)
+        assertEquals(true, paraJson(com, 1).contains("\"formato\":2"))
+    }
+
     @Test fun arquivoLevaAsFotos() {
         val fotos = pasta.newFolder("fotos")
         File(fotos, "nota.jpg").writeBytes(byteArrayOf(1, 2, 3))

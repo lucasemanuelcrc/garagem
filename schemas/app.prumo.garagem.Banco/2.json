@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 2,
-    "identityHash": "9adbae0b946d971dee61ca7f37d1d946",
+    "identityHash": "9d48f5f2790f9697cd367c72c85aa755",
     "entities": [
       {
         "tableName": "Moto",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `apelido` TEXT NOT NULL, `cilindrada` TEXT NOT NULL, `km` INTEGER NOT NULL, `kmDia` INTEGER NOT NULL, `ano` INTEGER, `desde` INTEGER NOT NULL, `foto` TEXT, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `apelido` TEXT NOT NULL, `cilindrada` TEXT NOT NULL, `km` INTEGER NOT NULL, `kmDia` INTEGER NOT NULL, `ano` INTEGER, `desde` INTEGER NOT NULL, `foto` TEXT, `modelo` TEXT, `desenho` TEXT NOT NULL DEFAULT 'URBANA', PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -53,6 +53,18 @@
             "fieldPath": "foto",
             "columnName": "foto",
             "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "modelo",
+            "columnName": "modelo",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "desenho",
+            "columnName": "desenho",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'URBANA'"
           }
         ],
         "primaryKey": {
@@ -231,7 +243,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '9adbae0b946d971dee61ca7f37d1d946')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '9d48f5f2790f9697cd367c72c85aa755')"
     ]
   }
 }

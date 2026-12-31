@@ -90,13 +90,12 @@ fun Hoje(e: Estado, moto: Moto, acoes: Acoes) {
                     }
                 }
             } else {
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-                    // O fio começa no alto da tela e o peso só aparece onde há folga para ele.
-                    Column(Modifier.align(Alignment.TopCenter).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.width(2.dp).weight(1f).background(LASER))
-                        if (!baixa) Peso(68.dp)
-                        Spacer(Modifier.weight(0.3f))
-                    }
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                    // O fio começa no alto da tela; a moto só aparece onde há folga para ela.
+                    // Na tela baixa ela encolhe, só com o topo por cima.
+                    val largura = minOf(290.dp, maxWidth - 88.dp, (maxHeight - if (baixa) 100.dp else 190.dp) * (188f / 104f))
+                    if (largura >= 130.dp) FioMoto(moto.desenho, largura, Modifier.fillMaxSize().padding(bottom = 16.dp), repetir = true)
+                    else Box(Modifier.align(Alignment.TopCenter).width(2.dp).fillMaxHeight(0.7f).background(LASER))
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Topo(moto, false) { editar = true }
                         AvisoDeVersao()
@@ -148,7 +147,9 @@ private fun Topo(moto: Moto, apertado: Boolean, aoEditar: () -> Unit) = Row(
     Arrangement.SpaceBetween, Alignment.CenterVertically,
 ) {
     if (apertado) Simbolo(36.dp) else Marca()
-    Chip("${moto.apelido.take(12)} · ${moto.cilindrada.curto}", aoTocar = aoEditar)
+    // O nome de um modelo já diz a cilindrada; o apelido ganha o número ao lado.
+    val doModelo = moto.modelo?.endsWith(moto.apelido) == true
+    Chip(if (doModelo) moto.apelido.take(18) else "${moto.apelido.take(12)} · ${moto.cilindrada.curto}", aoTocar = aoEditar)
 }
 
 /** "Anotado", com o caminho de volta. Arrastar para o lado dispensa. */

@@ -181,7 +181,7 @@ class MainActivity : ComponentActivity() {
                 Box(Modifier.fillMaxSize().background(cores.fundo)) {
                     estado?.let { App(it) }
                     if (!abrindo) Nuvem.pergunta?.let { q -> FolhaNuvem(q) { mudar {} } }
-                    if (abrindo) Abertura { abrindo = false }
+                    if (abrindo) Abertura(estado?.moto?.desenho ?: Desenho.URBANA) { abrindo = false }
                 }
             }
         }
@@ -236,7 +236,7 @@ class MainActivity : ComponentActivity() {
                 is Aberta.Apresentacao -> {
                     val voltar = { aberta = if (tela.deAjustes) Aberta.Ajustes else null }
                     BackHandler(onBack = voltar)
-                    TelaApresentacao(voltar)
+                    TelaApresentacao(moto.desenho, voltar)
                 }
                 null -> Column(Modifier.fillMaxSize()) {
                     AnimatedContent(
