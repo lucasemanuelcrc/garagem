@@ -1,5 +1,6 @@
 package app.prumo.garagem
 
+import androidx.compose.foundation.clickable
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -63,15 +64,27 @@ fun Hoje(e: Estado, moto: Moto, acoes: Acoes) {
     // Quem acabou de chegar responde tudo de uma vez. Algo vencido ou quase passa na frente.
     val semData = semResposta(e)
     val perguntar = semData.size >= 2 && avisos(e, LocalDate.now()).first == null
+    // Pneu cede a vez à troca vencida: aí vira só uma parada no fio.
+    val pneusHoje = horaDeCalibrar(moto.pneus, LocalDate.now())
+    val pneusNaFrente = pneusHoje && !perguntar && p?.vencido != true
+    val paradas = lista.take(3).map { it.item.nome.substringBefore(' ') to falta(it) }.toMutableList().apply {
+        if (pneusHoje) {
+            add(if (pneusNaFrente) 0 else minOf(1, size), "Pneus" to "hoje")
+            if (size > 3) removeAt(3)
+        }
+    }
+    // A calibragem de antes, enquanto dá para desfazer. -1 quando não havia nenhuma.
+    var calibrouAntes by rememberSaveable { mutableStateOf<Long?>(null) }
     // O registro feito num toque, enquanto dá para desfazer.
     var anotado by rememberSaveable { mutableStateOf<Long?>(null) }
     val c = LocalContext.current
     val leitor = LocalAccessibilityManager.current
-    LaunchedEffect(anotado) {
-        if (anotado == null) return@LaunchedEffect
+    LaunchedEffect(anotado, calibrouAntes) {
+        if (anotado == null && calibrouAntes == null) return@LaunchedEffect
         // Quem usa leitor de tela ganha o tempo que o sistema pedir.
         delay(leitor?.calculateRecommendedTimeoutMillis(6000, containsIcons = false, containsText = true, containsControls = true) ?: 6000)
         anotado = null
+        calibrouAntes = null
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val escala = LocalDensity.current.fontScale
@@ -85,8 +98,9 @@ fun Hoje(e: Estado, moto: Moto, acoes: Acoes) {
                     AvisoDeVersao()
                     if (perguntar) Convite(semData.size, moto, true) { acoes.abrir(Aberta.Km) }
                     else {
-                        Resposta(p, moto, true) { acoes.abrir(Aberta.Km) }
-                        Trilho(lista.take(3))
+                        if (pneusNaFrente) RespostaPneus(moto.pneus, acoes.calibrar)
+                        else Resposta(p, moto, true) { acoes.abrir(Aberta.Km) }
+                        Trilho(paradas)
                     }
                 }
             } else {
@@ -104,10 +118,11 @@ fun Hoje(e: Estado, moto: Moto, acoes: Acoes) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     if (perguntar) {
                         Convite(semData.size, moto, false) { acoes.abrir(Aberta.Km) }
-                        Pontos(lista.filter { p -> semData.any { it.id == p.item.id } }.take(3), vazios = true)
+                        Pontos(lista.filter { p -> semData.any { it.id == p.item.id } }.take(3).map { it.item.nome.substringBefore(' ') to "" }, vazios = true)
                     } else {
-                        Resposta(p, moto, false) { acoes.abrir(Aberta.Km) }
-                        if (p != null) Pontos(lista.take(3))
+                        if (pneusNaFrente) RespostaPneus(moto.pneus, acoes.calibrar)
+                        else Resposta(p, moto, false) { acoes.abrir(Aberta.Km) }
+                        if (paradas.isNotEmpty()) Pontos(paradas)
                     }
                 }
             }
@@ -122,7 +137,18 @@ fun Hoje(e: Estado, moto: Moto, acoes: Acoes) {
                         }
                     }
                 }
+                AnimatedVisibility(calibrouAntes != null, enter = fadeIn(tween(PASSO)) + slideInVertically(tween(PASSO)) { it / 2 }, exit = fadeOut(tween(PASSO))) {
+                    Desfazer("Pneus calibrados", { calibrouAntes = null }) {
+                        val antes = calibrouAntes?.takeIf { it >= 0 }
+                        calibrouAntes = null
+                        acoes.mudar { desfazerCalibragem(antes) }
+                    }
+                }
                 if (perguntar) Botao("Responder") { acoes.abrir(Aberta.UltimaVez(null)) }
+                else if (pneusNaFrente) Botao("Já calibrei") {
+                    val antes = moto.pneus.calibrado ?: -1
+                    acoes.gravar({ calibrar(LocalDate.now().toEpochDay()) }) { if (it) calibrouAntes = antes }
+                }
                 else if (p != null) Botao(if (p.conferir) "Informar" else jaFiz(p.item.acao)) {
                     // Lubrificar não tem valor nem nota: um toque basta. Troca abre o formulário.
                     if (p.conferir || !p.item.acao.startsWith("Lubrificar")) acoes.abrir(Aberta.Manutencao(p.item.id))
@@ -199,6 +225,19 @@ private fun Resposta(p: Proxima?, moto: Moto, apertado: Boolean, abrirKm: () -> 
     Toque("$resto${if (apertado) "\n" else " · "}você está em ${numero(km)}", aoTocar = abrirKm)
 }
 
+/** A calibragem na vez dela. Tocar no título abre os números grandes. */
+@Composable
+private fun RespostaPneus(pneus: Pneus, abrir: () -> Unit) {
+    val dias = diasSemCalibrar(pneus, LocalDate.now())
+    Texto(if (dias == null) "ainda sem data" else "há ${quantos(dias, "dia", "dias")}", 14, cores.verde, centro = true)
+    Texto(
+        "Calibrar\nos pneus", 36,
+        modifier = Modifier.fillMaxWidth().clickable(onClickLabel = "Ver os números", onClick = abrir).padding(vertical = 8.dp),
+        peso = FontWeight.SemiBold, centro = true, encolhe = true,
+    )
+    Toque(numerosDosPneus(pneus)?.let { "$it, com o pneu frio" } ?: "anote os números da sua moto", aoTocar = abrir)
+}
+
 @Composable
 private fun Convite(quantosSemData: Int, moto: Moto, apertado: Boolean, abrirKm: () -> Unit) {
     Texto("para o app começar a contar", 14, cores.verde, centro = true)
@@ -208,17 +247,17 @@ private fun Convite(quantosSemData: Int, moto: Moto, apertado: Boolean, abrirKm:
 
 /** As três próximas paradas, num fio. [vazios]: ainda sem data, só os nomes. */
 @Composable
-private fun Pontos(lista: List<Proxima>, vazios: Boolean = false) = Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 20.dp)) {
+private fun Pontos(paradas: List<Pair<String, String>>, vazios: Boolean = false) = Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 20.dp)) {
     Box(Modifier.fillMaxWidth().padding(horizontal = 56.dp).padding(top = 6.dp).height(2.dp).background(if (vazios) cores.borda else LASER.copy(alpha = 0.45f)))
     Row(Modifier.fillMaxWidth()) {
-        lista.forEachIndexed { i, p ->
+        paradas.forEachIndexed { i, (nome, quanto) ->
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size(14.dp).background(if (i == 0 && !vazios) LASER else cores.fundo, CircleShape).border(3.dp, if (vazios) cores.fraca else LASER, CircleShape))
                 Texto(
-                    p.item.nome.substringBefore(' '), 12, if (i == 0 && !vazios) cores.tinta else cores.fraca,
+                    nome, 12, if (i == 0 && !vazios) cores.tinta else cores.fraca,
                     Modifier.padding(top = 6.dp), if (i == 0 && !vazios) FontWeight.SemiBold else FontWeight.Normal,
                 )
-                if (!vazios) Texto(falta(p), 11, cores.fraca)
+                if (!vazios) Texto(quanto, 11, cores.fraca)
             }
         }
     }
@@ -227,21 +266,21 @@ private fun Pontos(lista: List<Proxima>, vazios: Boolean = false) = Box(Modifier
 /** No aperto, o fio fica em pé: uma parada por linha. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Trilho(lista: List<Proxima>) = Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp)) {
+private fun Trilho(paradas: List<Pair<String, String>>) = Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp)) {
     val fundo = cores.fundo
-    lista.forEachIndexed { i, p ->
+    paradas.forEachIndexed { i, (nome, quanto) ->
         FlowRow(
             Modifier.fillMaxWidth().drawBehind {
                 val x = 7.dp.toPx()
                 val meio = size.height / 2
-                drawLine(LASER, Offset(x, if (i == 0) meio else 0f), Offset(x, if (i == lista.lastIndex) meio else size.height), 2.dp.toPx())
+                drawLine(LASER, Offset(x, if (i == 0) meio else 0f), Offset(x, if (i == paradas.lastIndex) meio else size.height), 2.dp.toPx())
                 drawCircle(if (i == 0) LASER else fundo, 5.5.dp.toPx(), Offset(x, meio))
                 drawCircle(LASER, 5.5.dp.toPx(), Offset(x, meio), style = Stroke(3.dp.toPx()))
             }.padding(start = 30.dp, top = 6.dp, bottom = 6.dp),
             Arrangement.SpaceBetween,
         ) {
-            Texto(p.item.nome.substringBefore(' '), 14, modifier = Modifier.padding(end = 12.dp), peso = FontWeight.SemiBold)
-            Texto(falta(p), 14, cores.fraca)
+            Texto(nome, 14, modifier = Modifier.padding(end = 12.dp), peso = FontWeight.SemiBold)
+            Texto(quanto, 14, cores.fraca)
         }
     }
 }

@@ -9,6 +9,7 @@ Garagem virtual da sua moto, para Android. Você anota abastecimentos, manutenç
 - **Sua moto**: escolha o modelo numa lista de Honda, Yamaha, BMW e Ducati, ou escreva o nome. O Hoje desenha o tipo dela.
 - **Hoje**: a próxima manutenção, quantos km faltam e a data prevista pelo seu ritmo de uso. Quem acabou de chegar responde de memória quando foi a última vez, e a conta começa no primeiro dia.
 - **Revisões**: itens por km e por meses, documentos com vencimento e o histórico do que foi feito.
+- **Calibragem**: as pressões da sua moto em números grandes para ler no posto, e um lembrete a cada 7, 15 ou 30 dias.
 - **Gastos**: total do mês, custo por km, consumo e para onde foi o dinheiro.
 - **Moto**: foto, serviços com a nota fotografada e um dossiê em PDF para a hora de vender.
 - **Lembretes** com resposta direto na notificação e um **widget** com a próxima parada.

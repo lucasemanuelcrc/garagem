@@ -114,6 +114,20 @@ class RegrasTest {
         assertEquals("Corrente", proximas(e, hoje).first().item.nome)
     }
 
+    @Test fun calibragemSoCobraQuemComecou() {
+        // Sem nada anotado, não há lembrete; no posto a pergunta aparece.
+        assertNull(faltamParaCalibrar(Pneus(), hoje))
+        assertTrue(perguntaNoPosto(Pneus(), hoje))
+        // Com os números e sem data, é hora, sem inventar há quantos dias.
+        assertTrue(horaDeCalibrar(Pneus(25, 29), hoje))
+        assertNull(diasSemCalibrar(Pneus(25, 29), hoje))
+        val p = Pneus(calibrado = dia(16))
+        assertTrue(horaDeCalibrar(p, hoje))
+        assertEquals(9, faltamParaCalibrar(Pneus(calibrado = dia(6)), hoje))
+        assertFalse(perguntaNoPosto(Pneus(calibrado = dia(6)), hoje))
+        assertTrue(perguntaNoPosto(Pneus(calibrado = dia(7)), hoje))
+    }
+
     @Test fun jaFizDuasVezesAnotaUma() {
         val r = listOf(servico(1, 0, 18420))
         assertTrue(jaAnotado(r, 1, dia(0), 18420))

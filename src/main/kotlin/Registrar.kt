@@ -1,5 +1,10 @@
 package app.prumo.garagem
 
+import kotlinx.coroutines.delay
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.AnimatedVisibility
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
@@ -75,13 +80,16 @@ fun TelaAbastecer(e: Estado, moto: Moto, acoes: Acoes, fechar: () -> Unit) {
     var km by rememberSaveable { mutableStateOf(moto.km.toString()) }
     var cheio by rememberSaveable { mutableStateOf(true) }
     var escolha by rememberSaveable { mutableStateOf<Long?>(null) }
+    var calibrou by rememberSaveable { mutableStateOf(false) }
+    // Fica decidido ao abrir: a pergunta não some no meio do preenchimento.
+    val perguntarPneus = rememberSaveable { perguntaNoPosto(moto.pneus, LocalDate.now()) }
     val dia = escolha ?: hoje()
     val pago = valor.toLongOrNull() ?: 0
     val porLitro = preco.toLongOrNull() ?: 0
     val ml = if (porLitro > 0) Math.round(pago * 1000.0 / porLitro).toInt() else 0
     val painel = km.toIntOrNull() ?: 0
 
-    val perda = if (!mudou(combustivel, valor, preco, km, cheio, escolha)) null else Perda(
+    val perda = if (!mudou(combustivel, valor, preco, km, cheio, escolha, calibrou)) null else Perda(
         "Abastecimento",
         painel.takeIf { it > 0 }?.let { "${numero(it)} km" }, pago.takeIf { it > 0 }?.let { reais(it) },
     )
@@ -90,7 +98,12 @@ fun TelaAbastecer(e: Estado, moto: Moto, acoes: Acoes, fechar: () -> Unit) {
             tipo = Tipo.ABASTECIMENTO, dia = escolha ?: hoje(), km = painel, valor = pago, nome = combustivel.nome,
             ml = ml, combustivel = combustivel, cheio = cheio,
         )
-        acoes.gravar({ registrar(r, hoje()) }, depois)
+        acoes.gravar({
+            runInTransaction {
+                registrar(r, hoje())
+                if (calibrou) calibrar(r.dia)
+            }
+        }, depois)
     }, "Salvar abastecimento") {
         Segmentos(Combustivel.entries, combustivel, { it.nome }) { combustivel = it; preco = ultimoPreco(it) }
         Cartao {
@@ -102,6 +115,7 @@ fun TelaAbastecer(e: Estado, moto: Moto, acoes: Acoes, fechar: () -> Unit) {
             CampoData("Quando", dia) { escolha = it }
             Campo("Enchi o tanque") { Chave(cheio, "Enchi o tanque") { cheio = it } }
         }
+        if (perguntarPneus) NoPosto(moto.pneus, calibrou) { calibrou = it }
         comparar(e.registros)?.let {
             Cartao(fundo = cores.menta) {
                 Texto(if (it.compensaEtanol) "Hoje compensa etanol" else "Hoje compensa gasolina", 14, cores.verde, peso = FontWeight.SemiBold)
@@ -119,6 +133,28 @@ fun TelaAbastecer(e: Estado, moto: Moto, acoes: Acoes, fechar: () -> Unit) {
                 else "Acima da sua média de ${decimal(media, 1)}.",
                 13,
             )
+        }
+    }
+}
+
+/** O posto é onde se calibra. O cartão entra depois dos outros. */
+@Composable
+private fun NoPosto(pneus: Pneus, calibrou: Boolean, aoMudar: (Boolean) -> Unit) {
+    var entrou by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(200)
+        entrou = true
+    }
+    AnimatedVisibility(entrou, enter = fadeIn(tween(PASSO)) + expandVertically(tween(PASSO))) {
+        Cartao {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                    Texto("Calibrei os pneus", 15, peso = FontWeight.SemiBold)
+                    val detalhe = listOfNotNull(numerosDosPneus(pneus), diasSemCalibrar(pneus, LocalDate.now())?.let { "há ${quantos(it, "dia", "dias")}" })
+                    if (detalhe.isNotEmpty()) Texto(detalhe.joinToString(" · "), 12, cores.fraca)
+                }
+                Chave(calibrou, "Calibrei os pneus", aoMudar)
+            }
         }
     }
 }

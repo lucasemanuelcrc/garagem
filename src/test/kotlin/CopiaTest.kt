@@ -47,6 +47,12 @@ class CopiaTest {
         assertEquals(true, paraJson(com, 1).contains("\"formato\":2"))
     }
 
+    @Test fun calibragemVaiJunto() {
+        val com = estado.copy(moto = estado.moto!!.copy(pneus = Pneus(25, 29, 25, 33, dias = 7, aviso = false, calibrado = 90)))
+        assertEquals(com, deJson(paraJson(com, 1)).estado)
+        assertEquals(true, paraJson(com, 1).contains("\"formato\":3"))
+    }
+
     @Test fun arquivoLevaAsFotos() {
         val fotos = pasta.newFolder("fotos")
         File(fotos, "nota.jpg").writeBytes(byteArrayOf(1, 2, 3))
@@ -64,7 +70,7 @@ class CopiaTest {
     }
 
     @Test fun recusaVersaoMaisNova() {
-        val nova = paraJson(estado, 1).replace("\"formato\":1", "\"formato\":3")
+        val nova = paraJson(estado, 1).replace("\"formato\":1", "\"formato\":4")
         val erro = assertThrows(CopiaRecusada::class.java) { deJson(nova) }
         assertEquals(true, erro.message!!.contains("mais nova"))
     }

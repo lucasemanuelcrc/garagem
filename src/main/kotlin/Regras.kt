@@ -99,6 +99,22 @@ fun proximas(e: Estado, hoje: LocalDate): List<Proxima> {
     )
 }
 
+/** O lembrete só existe para quem já calibrou pelo app ou anotou os números: ninguém é cobrado sem pedir. */
+fun usaPneus(p: Pneus) = p.calibrado != null || p.dianteiro != null || p.traseiro != null
+
+fun diasSemCalibrar(p: Pneus, hoje: LocalDate): Int? = p.calibrado?.let { (hoje.toEpochDay() - it).coerceAtLeast(0).toInt() }
+
+/** Quantos dias faltam; zero ou menos é hora. Nulo enquanto o lembrete não existe. */
+fun faltamParaCalibrar(p: Pneus, hoje: LocalDate): Int? = if (!usaPneus(p)) null else diasSemCalibrar(p, hoje)?.let { p.dias - it } ?: 0
+
+fun horaDeCalibrar(p: Pneus, hoje: LocalDate) = faltamParaCalibrar(p, hoje)?.let { it <= 0 } == true
+
+/** No posto a pergunta aparece quando a última já tem uma semana, ou se nunca houve. */
+fun perguntaNoPosto(p: Pneus, hoje: LocalDate) = diasSemCalibrar(p, hoje)?.let { it >= 7 } != false
+
+/** "25 na frente · 29 atrás", ou nulo sem os dois números. */
+fun numerosDosPneus(p: Pneus) = if (p.dianteiro != null && p.traseiro != null) "${p.dianteiro} na frente · ${p.traseiro} atrás" else null
+
 /** Um trecho entre dois tanques cheios. */
 data class Trecho(val km: Int, val ml: Int, val centavos: Long, val etanol: Boolean?, val dia: Long)
 

@@ -56,6 +56,7 @@ const val IR = "ir"
 const val IR_ABASTECER = "abastecer"
 const val IR_KM = "km"
 const val IR_REVISOES = "revisoes"
+const val IR_CALIBRAR = "calibrar"
 
 private const val ABERTA = "aberta"
 private const val PREENCHIDO = "preenchido"
@@ -105,8 +106,14 @@ class MainActivity : ComponentActivity() {
     private var voltas by mutableIntStateOf(0)
     /** Um aviso pediu uma aba. */
     private var irPara by mutableStateOf<Aba?>(null)
+    /** O aviso dos pneus pediu os números. */
+    private var pedirCalibragem by mutableStateOf(false)
 
-    private fun abaDe(ir: String?) = Aba.REVISOES.takeIf { ir == IR_REVISOES }
+    private fun abaDe(ir: String?) = when (ir) {
+        IR_REVISOES -> Aba.REVISOES
+        IR_CALIBRAR -> Aba.HOJE
+        else -> null
+    }
 
     override fun onStart() {
         super.onStart()
@@ -146,6 +153,7 @@ class MainActivity : ComponentActivity() {
         if (aberta != null && preenchido) return
         val ir = intent.getStringExtra(IR)
         irPara = abaDe(ir)
+        pedirCalibragem = ir == IR_CALIBRAR
         aberta = if (irPara != null) null else telaDe(ir) ?: aberta
     }
 
@@ -159,7 +167,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         preenchido = savedInstanceState?.getBoolean(PREENCHIDO) == true
         aberta = telaDe(if (savedInstanceState == null) intent.getStringExtra(IR) else savedInstanceState.getString(ABERTA))
-        if (savedInstanceState == null) irPara = abaDe(intent.getStringExtra(IR))
+        if (savedInstanceState == null) {
+            irPara = abaDe(intent.getStringExtra(IR))
+            pedirCalibragem = intent.getStringExtra(IR) == IR_CALIBRAR
+        }
         Preferencias.ler(this)
         Nuvem.ligar(applicationContext)
         enableEdgeToEdge()
@@ -207,7 +218,15 @@ class MainActivity : ComponentActivity() {
         }
         // Filtros e rolagem de cada aba continuam como estavam ao voltar.
         val guardado = rememberSaveableStateHolder()
-        val acoes = Acoes({ o -> mudar(o = o) }, { o, depois -> mudar(depois, o) }, { preenchido = it }) { aberta = it }
+        var calibrando by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(pedirCalibragem) {
+            if (pedirCalibragem) {
+                calibrando = true
+                pedirCalibragem = false
+            }
+        }
+        val acoes = Acoes({ o -> mudar(o = o) }, { o, depois -> mudar(depois, o) }, { preenchido = it }, { calibrando = true }) { aberta = it }
+        if (calibrando) Calibragem(moto, acoes) { calibrando = false }
 
         BackHandler(aberta == null && aba != Aba.HOJE) { aba = Aba.HOJE }
         BackHandler(aberta != null) { aberta = null }
@@ -289,6 +308,8 @@ class Acoes(
     val gravar: (Banco.() -> Unit, (Boolean) -> Unit) -> Unit,
     /** O formulário aberto diz se há algo a perder. */
     val preenchido: (Boolean) -> Unit,
+    /** Abre a folha da calibragem por cima de onde se estiver. */
+    val calibrar: () -> Unit,
     val abrir: (Aberta) -> Unit,
 )
 

@@ -54,6 +54,15 @@ fun Revisoes(e: Estado, acoes: Acoes) {
                     )
                 }
             }
+            Cartao {
+                val pneus = e.moto?.pneus ?: Pneus()
+                val faltam = faltamParaCalibrar(pneus, hoje)
+                Linha(
+                    "Calibrar os pneus", "a cada ${quantos(pneus.dias, "dia", "dias")}",
+                    if (faltam == null) "anotar ›" else if (faltam <= 0) "hoje" else "em ${quantos(faltam, "dia", "dias")}",
+                    acoes.calibrar,
+                )
+            }
         }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Texto("Papelada", 12, cores.fraca, Modifier.weight(1f))

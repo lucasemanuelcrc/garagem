@@ -247,7 +247,7 @@ private fun mostrar(formato: (Long) -> String) = VisualTransformation { texto ->
 @Composable
 fun Digitos(
     valor: String, aoMudar: (String) -> Unit, formato: (Long) -> String, descricao: String,
-    tamanho: Int = 14, modifier: Modifier = Modifier, maximo: Int = 7,
+    tamanho: Int = 14, modifier: Modifier = Modifier, maximo: Int = 7, centro: Boolean = false,
 ) {
     var substituir by remember { mutableStateOf(false) }
     val esquerda = tamanho > 24 || LocalEmpilhado.current
@@ -268,7 +268,7 @@ fun Digitos(
                 aoMudar(t.filter { it.isDigit() }.trimStart('0').take(maximo))
             },
             Modifier.fillMaxWidth().onFocusChanged { substituir = it.isFocused }.semantics { contentDescription = descricao },
-            textStyle = letra(corpo, cores.tinta, FontWeight.SemiBold).copy(textAlign = if (esquerda) TextAlign.Start else TextAlign.End),
+            textStyle = letra(corpo, cores.tinta, FontWeight.SemiBold).copy(textAlign = if (centro) TextAlign.Center else if (esquerda) TextAlign.Start else TextAlign.End),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             visualTransformation = mostrar(formato),
             cursorBrush = SolidColor(LASER),

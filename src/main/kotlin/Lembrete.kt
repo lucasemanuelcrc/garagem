@@ -21,6 +21,9 @@ private const val CANAL_KM = "km"
 private const val AVISO_ITEM = 1
 private const val AVISO_PAPEL = 2
 private const val AVISO_KM = 3
+private const val CANAL_PNEUS = "pneus"
+private const val AVISO_PNEUS = 4
+private const val CALIBREI = "app.prumo.garagem.CALIBREI"
 private const val TOCAR = "app.prumo.garagem.TOCAR"
 private const val JA_FIZ = "app.prumo.garagem.JA_FIZ"
 private const val AMANHA = "app.prumo.garagem.AMANHA"
@@ -45,6 +48,13 @@ fun avisos(e: Estado, hoje: LocalDate): Triple<Aviso?, Aviso?, Aviso?> {
     }
     val km = if (hoje.toEpochDay() - moto.kmDia >= 7) Aviso("Qual o km de hoje?", "Responda aqui mesmo, sem abrir o app.") else null
     return Triple(item, papel, km)
+}
+
+/** Os pneus, se a pessoa quer o aviso e o prazo chegou. */
+fun avisoDePneus(e: Estado, hoje: LocalDate): Aviso? {
+    val p = e.moto?.pneus ?: return null
+    if (!p.aviso || !horaDeCalibrar(p, hoje)) return null
+    return Aviso("Hora de calibrar os pneus", numerosDosPneus(p)?.let { "$it, com o pneu frio." } ?: "Anote no app os números da sua moto.")
 }
 
 object Lembretes {
@@ -85,6 +95,7 @@ object Lembretes {
         val n = c.getSystemService(NotificationManager::class.java)
         n.createNotificationChannel(NotificationChannel(CANAL_VENCE, "O que vence", NotificationManager.IMPORTANCE_DEFAULT))
         n.createNotificationChannel(NotificationChannel(CANAL_KM, "Perguntar o km", NotificationManager.IMPORTANCE_DEFAULT))
+        n.createNotificationChannel(NotificationChannel(CANAL_PNEUS, "Calibrar os pneus", NotificationManager.IMPORTANCE_DEFAULT))
         // O canal único das versões anteriores.
         n.deleteNotificationChannel("lembretes")
         // Tocar leva aonde o assunto está: o que vence em Revisões, o km na tela de atualizar.
@@ -104,6 +115,12 @@ object Lembretes {
                 .build(),
         )
         if (papel == null) n.cancel(AVISO_PAPEL) else n.notify(AVISO_PAPEL, base(papel).build())
+        val pneus = avisoDePneus(e, LocalDate.now())
+        // Enquanto o aviso está lá, o de amanhã não toca de novo.
+        if (pneus == null) n.cancel(AVISO_PNEUS) else n.notify(
+            AVISO_PNEUS,
+            base(pneus, CANAL_PNEUS, IR_CALIBRAR).setOnlyAlertOnce(true).addAction(acao("Já calibrei", transmissao(c, CALIBREI, 4)).build()).build(),
+        )
         if (km == null) n.cancel(AVISO_KM) else n.notify(AVISO_KM, base(km, CANAL_KM, IR_KM).addAction(respostaDeKm(c)).build())
     }
 }
@@ -123,6 +140,10 @@ class HoraDoLembrete : BroadcastReceiver() {
                 when (intent.action) {
                     TOCAR -> Lembretes.avisar(c, banco.ler())
                     AMANHA -> n.cancel(AVISO_ITEM)
+                    CALIBREI -> {
+                        banco.calibrar(hoje)
+                        n.cancel(AVISO_PNEUS)
+                    }
                     JA_FIZ -> {
                         banco.anotarFeito(intent.getLongExtra(ITEM, 0), hoje)
                         n.cancel(AVISO_ITEM)

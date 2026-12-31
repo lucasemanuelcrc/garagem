@@ -12,7 +12,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
-private const val FORMATO = 2
+private const val FORMATO = 3
 private const val DADOS = "dados.json"
 private const val FOTOS = "fotos/"
 /** Só nomes simples: um arquivo de fora não escolhe onde gravar no aparelho. */
@@ -39,12 +39,16 @@ fun paraJson(e: Estado, salvaEm: Long): String {
     return JSONObject().apply {
         put("app", "garagem")
         // Sem resposta de memória o arquivo é o de antes, e um app mais antigo ainda o abre.
-        put("formato", if (e.itens.any { it.perguntado } || m.modelo != null || m.desenho != Desenho.URBANA) FORMATO else 1)
+        put("formato", if (m.pneus != Pneus()) FORMATO else if (e.itens.any { it.perguntado } || m.modelo != null || m.desenho != Desenho.URBANA) 2 else 1)
         put("salvaEm", salvaEm)
         put("moto", JSONObject().apply {
             put("apelido", m.apelido); put("cilindrada", m.cilindrada.name); put("km", m.km); put("kmDia", m.kmDia)
             put("ano", m.ano); put("desde", m.desde); put("foto", m.foto); put("modelo", m.modelo)
             if (m.desenho != Desenho.URBANA) put("desenho", m.desenho.name)
+            if (m.pneus != Pneus()) put("pneus", m.pneus.run {
+                JSONObject().put("dianteiro", dianteiro).put("traseiro", traseiro).put("garupaDianteiro", garupaDianteiro)
+                    .put("garupaTraseiro", garupaTraseiro).put("dias", dias).put("aviso", aviso).put("calibrado", calibrado)
+            })
         })
         put("itens", lista(e.itens) { put("id", it.id); put("nome", it.nome); put("acao", it.acao); put("km", it.km); put("meses", it.meses)
             if (it.perguntado) put("perguntado", true)
@@ -71,6 +75,12 @@ fun deJson(texto: String): Copia = try {
                 apelido = m.getString("apelido"), cilindrada = Cilindrada.valueOf(m.getString("cilindrada")), km = m.getInt("km"),
                 kmDia = m.getLong("kmDia"), ano = m.inteiro("ano"), desde = m.getLong("desde"), foto = m.foto(),
                 modelo = m.texto("modelo"), desenho = m.texto("desenho")?.let(Desenho::valueOf) ?: Desenho.URBANA,
+                pneus = m.optJSONObject("pneus")?.run {
+                    Pneus(
+                        inteiro("dianteiro"), inteiro("traseiro"), inteiro("garupaDianteiro"), inteiro("garupaTraseiro"),
+                        getInt("dias").coerceIn(1, 365), getBoolean("aviso"), longo("calibrado"),
+                    )
+                } ?: Pneus(),
             ),
             j.ler("itens") { Item(getLong("id"), getString("nome"), getString("acao"), inteiro("km"), inteiro("meses"), optBoolean("perguntado"), inteiro("lembraKm"), longo("lembraDia")) },
             j.ler("registros") {

@@ -6,6 +6,7 @@ import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Delete
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import androidx.room.Query
@@ -38,6 +39,18 @@ data class Moto(
     /** Marca e modelo, da lista ou escrito. O apelido é da pessoa; este vai para o dossiê. */
     val modelo: String? = null,
     @ColumnInfo(defaultValue = "URBANA") val desenho: Desenho = Desenho.URBANA,
+    @Embedded(prefix = "pneu_") val pneus: Pneus = Pneus(),
+)
+
+/** A calibragem: as pressões em psi que a pessoa anotou, de quantos em quantos dias, e a última vez. */
+data class Pneus(
+    val dianteiro: Int? = null,
+    val traseiro: Int? = null,
+    val garupaDianteiro: Int? = null,
+    val garupaTraseiro: Int? = null,
+    @ColumnInfo(defaultValue = "15") val dias: Int = 15,
+    @ColumnInfo(defaultValue = "1") val aviso: Boolean = true,
+    val calibrado: Long? = null,
 )
 
 /** O que precisa de manutenção, e de quanto em quanto. */
@@ -101,7 +114,7 @@ interface Consultas {
     @Query("DELETE FROM Documento") fun apagarDocumentos()
 }
 
-@Database(entities = [Moto::class, Item::class, Registro::class, Documento::class], version = 2, autoMigrations = [AutoMigration(from = 1, to = 2)])
+@Database(entities = [Moto::class, Item::class, Registro::class, Documento::class], version = 3, autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)])
 abstract class Banco : RoomDatabase() {
     abstract fun consultas(): Consultas
 
@@ -165,6 +178,24 @@ fun Banco.corrigir(antigo: Registro, novo: Registro, hoje: Long) = runInTransact
     val m = c.moto() ?: return@runInTransaction
     val km = kmCorrigido(m.km, antigo.km, novo.km, c.registros().filter { it.id != novo.id }.mapNotNull { it.km })
     if (km != m.km) c.salvar(m.copy(km = km, kmDia = hoje))
+}
+
+/** Anota a calibragem. Um dia mais antigo que o já anotado não volta a contagem. */
+fun Banco.calibrar(dia: Long) = runInTransaction {
+    val m = consultas().moto() ?: return@runInTransaction
+    if (dia > (m.pneus.calibrado ?: Long.MIN_VALUE)) consultas().salvar(m.copy(pneus = m.pneus.copy(calibrado = dia)))
+}
+
+/** Os números e o prazo que a pessoa ajustou; a última calibragem fica como está no banco. */
+fun Banco.ajustarPneus(novo: Pneus) = runInTransaction {
+    val m = consultas().moto() ?: return@runInTransaction
+    consultas().salvar(m.copy(pneus = novo.copy(calibrado = m.pneus.calibrado)))
+}
+
+/** Volta a última calibragem ao que era, para o "Desfazer". */
+fun Banco.desfazerCalibragem(antes: Long?) = runInTransaction {
+    val m = consultas().moto() ?: return@runInTransaction
+    consultas().salvar(m.copy(pneus = m.pneus.copy(calibrado = antes)))
 }
 
 fun pastaDeFotos(c: Context) = File(c.filesDir, "fotos").apply { mkdirs() }
