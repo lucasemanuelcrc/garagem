@@ -6,7 +6,7 @@ Garagem virtual da sua moto, para Android. Você anota abastecimentos, manutenç
 
 ## O que faz
 
-- **Hoje**: a próxima manutenção, quantos km faltam e a data prevista pelo seu ritmo de uso.
+- **Hoje**: a próxima manutenção, quantos km faltam e a data prevista pelo seu ritmo de uso. Quem acabou de chegar responde de memória quando foi a última vez, e a conta começa no primeiro dia.
 - **Revisões**: itens por km e por meses, documentos com vencimento e o histórico do que foi feito.
 - **Gastos**: total do mês, custo por km, consumo e para onde foi o dinheiro.
 - **Moto**: foto, serviços com a nota fotografada e um dossiê em PDF para a hora de vender.
