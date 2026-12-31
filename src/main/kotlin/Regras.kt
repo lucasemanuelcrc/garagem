@@ -5,6 +5,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.ceil
 
 /** Intervalos de partida. O manual da moto manda: a pessoa ajusta em Revisões. */
@@ -20,13 +21,28 @@ fun itensSugeridos(c: Cilindrada): List<Item> = listOf(
 fun jaAnotado(registros: List<Registro>, itemId: Long, dia: Long, km: Int) =
     registros.any { it.itemId == itemId && it.dia == dia && it.km == km }
 
+/** Entre uma anotação e a seguinte a moto não roda mais que isto; acima é km digitado errado. */
+private const val SALTO_MAXIMO = 5000
+
+/** Quanto se rodou entre as leituras, sem contar os saltos impossíveis. */
+// shortcut: um trecho maior que SALTO_MAXIMO sem nenhuma anotação no meio também fica de fora
+private fun rodados(kms: List<Int>) = kms.sorted().zipWithNext { a, b -> b - a }.filter { it <= SALTO_MAXIMO }.sum()
+
+/** O que dizer antes de gravar um km que não combina com o da moto. Só num registro de hoje um km menor é estranho. */
+fun avisoDeKm(km: Int?, moto: Int, deHoje: Boolean): String? = when {
+    km == null || km == 0 -> null
+    deHoje && km < moto -> "menor que o da moto, ${numero(moto)}: confira"
+    km - moto > 3000 -> "${numero(km - moto)} km a mais: confira"
+    else -> null
+}
+
 /** Km por dia nos últimos 90 dias. Nulo enquanto há menos de uma semana de história. */
 fun ritmo(moto: Moto, registros: List<Registro>, hoje: Long): Double? {
     val pontos = (registros.mapNotNull { r -> r.km?.let { r.dia to it } } + (moto.kmDia to moto.km))
         .filter { it.first in (hoje - 90)..hoje }
     if (pontos.isEmpty()) return null
     val dias = pontos.maxOf { it.first } - pontos.minOf { it.first }
-    val km = pontos.maxOf { it.second } - pontos.minOf { it.second }
+    val km = rodados(pontos.map { it.second })
     return if (dias >= 7 && km > 0) km.toDouble() / dias else null
 }
 
@@ -125,6 +141,9 @@ data class Trecho(val km: Int, val ml: Int, val centavos: Long, val etanol: Bool
 fun trechos(registros: List<Registro>): List<Trecho> {
     val idas = registros.filter { it.tipo == Tipo.ABASTECIMENTO && it.km != null }.sortedWith(compareBy({ it.km }, { it.dia }, { it.id }))
     val saida = mutableListOf<Trecho>()
+    // Um km longe de todos os outros foi digitado errado. O trecho em que esse tanque entrou fica sem os litros dele, e não se mede.
+    val errados = idas.filter { r -> idas.none { it !== r && abs(it.km!! - r.km!!) <= SALTO_MAXIMO } }
+    val ordem = compareBy<Registro>({ it.dia }, { it.id })
     var cheio: Registro? = null
     val desde = mutableListOf<Registro>()
     for (r in idas) {
@@ -133,7 +152,10 @@ fun trechos(registros: List<Registro>): List<Trecho> {
         val de = cheio
         if (de != null && r.km!! > de.km!!) {
             val tipos = (desde.dropLast(1) + de).map { it.combustivel == Combustivel.ETANOL }.distinct()
-            saida += Trecho(r.km - de.km, desde.sumOf { it.ml }, desde.sumOf { it.valor }, tipos.singleOrNull(), r.dia)
+            val trecho = Trecho(r.km - de.km, desde.sumOf { it.ml }, desde.sumOf { it.valor }, tipos.singleOrNull(), r.dia)
+            // Moto nenhuma faz menos de 5 nem mais de 100 km com um litro.
+            val possivel = trecho.km * 1000.0 / trecho.ml in 5.0..100.0
+            if (possivel && errados.none { ordem.compare(it, de) > 0 && ordem.compare(it, r) < 0 }) saida += trecho
         }
         cheio = r
         desde.clear()
@@ -173,10 +195,9 @@ fun resumo(registros: List<Registro>, mes: YearMonth): Mes {
     val fim = mes.atEndOfMonth().toEpochDay()
     val doMes = registros.filter { it.dia in ini..fim }
     val total = doMes.sumOf { it.valor }
-    // Do último km conhecido antes do mês até o último do mês.
-    val antes = registros.filter { it.dia < ini }.mapNotNull { it.km }.maxOrNull()
-    val dentro = doMes.mapNotNull { it.km }
-    val km = if (dentro.isEmpty()) 0 else (dentro.max() - (antes ?: dentro.min())).coerceAtLeast(0)
+    // O que as leituras do mês somam ao que já se tinha rodado antes dele.
+    val antes = registros.filter { it.dia < ini }.mapNotNull { it.km }
+    val km = rodados(antes + doMes.mapNotNull { it.km }) - rodados(antes)
     val t = trechos(registros)
     return Mes(
         doMes, total, km,

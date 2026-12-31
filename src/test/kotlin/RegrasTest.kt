@@ -25,6 +25,28 @@ class RegrasTest {
         assertEquals(32.0, ritmo(moto, listOf(abastece(30, 17460, 5000, 3000)), hoje.toEpochDay())!!, 0.001)
     }
 
+    @Test fun kmDigitadoErradoNaoEntraNasContas() {
+        val um = abastece(0, 23450, 6670, 4000).copy(id = 1)
+        val dois = abastece(0, 23750, 8333, 5000).copy(id = 2)
+        // Um 100 no lugar do km: os 300 km e o consumo do trecho bom continuam.
+        for (errado in listOf(100, 237500)) {
+            val r = listOf(um, dois, abastece(0, errado, 5000, 3000).copy(id = 3))
+            assertEquals(300, resumo(r, YearMonth.of(2026, 12)).km)
+            assertEquals(36.0, kmPorLitro(trechos(r))!!, 0.01)
+        }
+        // Se o errado foi o tanque do meio, o trecho ficou sem os litros dele e não vira consumo.
+        assertNull(kmPorLitro(trechos(listOf(um, abastece(0, 100, 8333, 5000).copy(id = 2), abastece(0, 24050, 8333, 5000).copy(id = 3)))))
+        assertNull(ritmo(moto.copy(km = 23750), listOf(abastece(30, 100, 5000, 3000)), hoje.toEpochDay()))
+    }
+
+    @Test fun avisaKmQueNaoCombina() {
+        assertNull(avisoDeKm(23750, 23750, true))
+        assertEquals("menor que o da moto, 23.750: confira", avisoDeKm(100, 23750, true))
+        // Um registro de outro dia pode ter km menor.
+        assertNull(avisoDeKm(100, 23750, false))
+        assertEquals("213.750 km a mais: confira", avisoDeKm(237500, 23750, false))
+    }
+
     @Test fun kmAcompanhaACorrecao() {
         // Digitou 100.000 no lugar de 10.000: o km da moto volta junto.
         assertEquals(10000, kmCorrigido(100000, 100000, 10000, listOf(9000)))

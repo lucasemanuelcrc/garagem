@@ -112,6 +112,7 @@ fun TelaAbastecer(e: Estado, moto: Moto, acoes: Acoes, fechar: () -> Unit) {
             Campo(if (preco.isNotEmpty() && preco == ultimoPreco(combustivel)) "Preço do litro · o último" else "Preço do litro") { Digitos(preco, { preco = it }, { reais(it) }, "Preço do litro", maximo = 4, modifier = Modifier.width(120.dp)) }
             Campo("Litros · calculado") { Texto(litros(ml), 14, peso = FontWeight.SemiBold) }
             Campo("Km no painel") { Digitos(km, { km = it }, { numero(it.toInt()) }, "Km no painel", modifier = Modifier.width(120.dp)) }
+            AvisoDeKm(km.toIntOrNull(), moto.km, dia == hoje())
             CampoData("Quando", dia) { escolha = it }
             Campo("Enchi o tanque") { Chave(cheio, "Enchi o tanque") { cheio = it } }
         }
@@ -160,6 +161,11 @@ private fun NoPosto(pneus: Pneus, calibrou: Boolean, aoMudar: (Boolean) -> Unit)
 }
 
 @Composable
+fun AvisoDeKm(km: Int?, moto: Int, deHoje: Boolean) {
+    avisoDeKm(km, moto, deHoje)?.let { Texto(it, 12, VERMELHO, Modifier.padding(bottom = 8.dp)) }
+}
+
+@Composable
 fun TelaManutencao(e: Estado, moto: Moto, itemId: Long?, acoes: Acoes, fechar: () -> Unit) {
     // Zero é "Outro", o que não se repete.
     var item by rememberSaveable { mutableLongStateOf(itemId ?: e.itens.firstOrNull()?.id ?: 0) }
@@ -193,6 +199,7 @@ fun TelaManutencao(e: Estado, moto: Moto, itemId: Long?, acoes: Acoes, fechar: (
         Cartao {
             Texto("Km no painel", 12, cores.fraca)
             Digitos(km, { km = it }, { numero(it.toInt()) }, "Km no painel", 48, Modifier.fillMaxWidth().padding(bottom = 8.dp))
+            AvisoDeKm(km.toIntOrNull(), moto.km, dia == hoje())
             if (escolhido == null) Campo("O que foi") { Escrita(nome, { nome = it }, "escreva", Modifier.width(180.dp), direita = true) }
             CampoData("Quando", dia) { escolha = it }
             Campo("Quanto custou") { Digitos(valor, { valor = it }, { reais(it) }, "Quanto custou", modifier = Modifier.width(120.dp)) }
