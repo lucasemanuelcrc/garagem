@@ -36,7 +36,7 @@ fun avisos(e: Estado, hoje: LocalDate): Triple<Aviso?, Aviso?, Aviso?> {
     val item = proximas(e, hoje).firstOrNull {
         !it.conferir && (it.vencido || (it.faltaKm != null && it.faltaKm <= 100) || (it.data != null && !it.data.isAfter(hoje.plusDays(3))))
     }?.let {
-        val quanto = if (it.vencido) "já passou da hora" else it.faltaKm?.let { km -> "em ${numero(km)} km" } ?: "em poucos dias"
+        val quanto = if (it.vencido) "já passou da hora" else it.faltaKm?.let { km -> "em ${cerca(it)}${numero(km)} km" } ?: "em poucos dias"
         Aviso("${it.item.nome} $quanto", it.item.acao.replace('\n', ' ') + " para a moto seguir em dia.", it.item.id)
     }
     val papel = e.documentos.firstOrNull { it.vence - hoje.toEpochDay() <= 15 }?.let {

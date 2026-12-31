@@ -33,6 +33,14 @@ class CopiaTest {
         assertEquals(Copia(1234, estado), deJson(paraJson(estado, 1234)))
     }
 
+    @Test fun respostaDeMemoriaVaiJunto() {
+        val com = estado.copy(itens = listOf(Item(1, "Corrente", "Lubrificar", 500, perguntado = true, lembraKm = 10200), Item(7, "Óleo", "Trocar", null, 6, perguntado = true, lembraDia = 80)))
+        assertEquals(com, deJson(paraJson(com, 1)).estado)
+        // Só com resposta o arquivo muda de formato: sem ela, um app mais antigo ainda abre.
+        assertEquals(true, paraJson(com, 1).contains("\"formato\":2"))
+        assertEquals(true, paraJson(estado, 1).contains("\"formato\":1"))
+    }
+
     @Test fun arquivoLevaAsFotos() {
         val fotos = pasta.newFolder("fotos")
         File(fotos, "nota.jpg").writeBytes(byteArrayOf(1, 2, 3))
@@ -50,7 +58,7 @@ class CopiaTest {
     }
 
     @Test fun recusaVersaoMaisNova() {
-        val nova = paraJson(estado, 1).replace("\"formato\":1", "\"formato\":2")
+        val nova = paraJson(estado, 1).replace("\"formato\":1", "\"formato\":3")
         val erro = assertThrows(CopiaRecusada::class.java) { deJson(nova) }
         assertEquals(true, erro.message!!.contains("mais nova"))
     }

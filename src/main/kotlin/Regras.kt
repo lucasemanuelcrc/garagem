@@ -32,39 +32,70 @@ fun ritmo(moto: Moto, registros: List<Registro>, hoje: Long): Double? {
 
 data class Proxima(
     val item: Item,
-    val ultimo: Registro?,
     val faltaKm: Int?,
     /** Quando deve chegar, pelo ritmo ou pelo prazo, o que vier primeiro. */
     val data: LocalDate?,
     /** Quanto do intervalo já passou, de 0 a 1. */
     val gasto: Float,
     val vencido: Boolean,
-) {
-    val conferir get() = ultimo == null
-}
+    /** Sem data nenhuma, nem lembrada. */
+    val conferir: Boolean = false,
+    /** A conta partiu da resposta de memória: é "cerca de". */
+    val porMemoria: Boolean = false,
+)
 
 fun proxima(item: Item, moto: Moto, registros: List<Registro>, hoje: LocalDate): Proxima {
     val ultimo = registros.filter { it.itemId == item.id }.maxWithOrNull(compareBy<Registro> { it.km ?: 0 }.thenBy { it.dia })
-        ?: return Proxima(item, null, null, null, 0f, false)
-    val falta = if (item.km != null && ultimo.km != null) ultimo.km + item.km - moto.km else null
+    // Sem serviço anotado, vale o que a pessoa lembrou.
+    val km = if (ultimo != null) ultimo.km else item.lembraKm
+    val dia = if (ultimo != null) ultimo.dia else item.lembraDia
+    val falta = if (item.km != null && km != null) km + item.km - moto.km else null
+    val feito = dia?.let { LocalDate.ofEpochDay(it) }
+    val prazo = feito?.let { f -> item.meses?.let { f.plusMonths(it.toLong()) } }
+    if (ultimo == null && falta == null && prazo == null) return Proxima(item, null, null, 0f, false, conferir = true)
     val porRitmo = falta?.let { f -> ritmo(moto, registros, hoje.toEpochDay())?.let { hoje.plusDays(ceil(f.coerceAtLeast(0) / it).toLong()) } }
-    val feito = LocalDate.ofEpochDay(ultimo.dia)
-    val prazo = item.meses?.let { feito.plusMonths(it.toLong()) }
     val peloKm = if (falta != null) 1f - falta.toFloat() / item.km!! else 0f
-    val peloTempo = if (prazo != null) (hoje.toEpochDay() - ultimo.dia).toFloat() / (prazo.toEpochDay() - ultimo.dia) else 0f
+    val peloTempo = if (prazo != null && dia != null) (hoje.toEpochDay() - dia).toFloat() / (prazo.toEpochDay() - dia) else 0f
     return Proxima(
-        item, ultimo, falta,
+        item, falta,
         data = listOfNotNull(porRitmo, prazo).minOrNull(),
         gasto = maxOf(peloKm, peloTempo).coerceIn(0f, 1f),
         vencido = (falta != null && falta <= 0) || (prazo != null && !prazo.isAfter(hoje)),
+        porMemoria = ultimo == null,
     )
 }
+
+/** Os cuidados sem serviço anotado: é deles que o app pergunta a última vez. */
+fun semServico(e: Estado) = e.itens.filter { i -> e.registros.none { it.itemId == i.id } }
+
+/** Desses, os que ainda não foram respondidos. */
+fun semResposta(e: Estado) = semServico(e).filter { !it.perguntado }
+
+/** O item com a resposta de memória. Tudo nulo quer dizer "não lembro". */
+fun lembrar(item: Item, kmAtras: Int?, dia: Long?, motoKm: Int) =
+    item.copy(perguntado = true, lembraKm = kmAtras?.let { (motoKm - it).coerceAtLeast(0) }, lembraDia = dia)
+
+/** As faixas de "faz quanto tempo?", e o dia que cada uma vale. Na última, o lado que avisa mais cedo. */
+val FAIXAS = listOf("este mês", "1 a 3 meses", "4 a 6", "mais")
+
+fun diaDaFaixa(faixa: Int, hoje: LocalDate): Long = when (faixa) {
+    0 -> hoje.minusDays(15)
+    1 -> hoje.minusMonths(2)
+    2 -> hoje.minusMonths(5)
+    else -> hoje.minusMonths(12)
+}.toEpochDay()
+
+/** A faixa em que um dia já lembrado cai, para reabrir a resposta. */
+fun faixaDoDia(dia: Long, hoje: LocalDate) = (hoje.toEpochDay() - dia).let { if (it <= 31) 0 else if (it <= 100) 1 else if (it <= 220) 2 else 3 }
 
 /** Da mais urgente para a menos; o que nunca foi registrado vai para o fim. */
 fun proximas(e: Estado, hoje: LocalDate): List<Proxima> {
     val moto = e.moto ?: return emptyList()
+    // shortcut: sem uma semana de uso não há ritmo, e a ordem supõe 30 km por dia; o ritmo real assume depois.
+    val semRitmo = ritmo(moto, e.registros, hoje.toEpochDay()) == null
+    fun chega(p: Proxima) = listOfNotNull(p.data, p.faltaKm?.takeIf { semRitmo }?.let { hoje.plusDays(it.coerceAtLeast(0) / 30L) }).minOrNull() ?: LocalDate.MAX
     return e.itens.map { proxima(it, moto, e.registros, hoje) }.sortedWith(
-        compareBy<Proxima> { it.conferir }.thenBy { !it.vencido }.thenBy { it.data ?: LocalDate.MAX }.thenByDescending { it.gasto },
+        compareBy<Proxima> { it.conferir }.thenBy { !it.vencido }.thenBy { chega(it) }.thenByDescending { it.gasto },
     )
 }
 

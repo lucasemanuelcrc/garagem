@@ -43,11 +43,14 @@ fun jaFiz(acao: String) = when {
     else -> "Já fiz"
 }
 
+/** De memória, a conta é "cerca de". */
+fun cerca(p: Proxima) = if (p.porMemoria) "cerca de " else ""
+
 fun falta(p: Proxima) = when {
     p.conferir -> "conferir"
     p.faltaKm != null && p.faltaKm <= 0 -> "vencido"
-    p.faltaKm != null -> "${numero(p.faltaKm)} km"
-    p.data != null -> curta(p.data)
+    p.faltaKm != null -> "${cerca(p)}${numero(p.faltaKm)} km"
+    p.data != null -> "${cerca(p)}${curta(p.data)}"
     else -> "em dia"
 }
 
@@ -57,6 +60,9 @@ fun Hoje(e: Estado, moto: Moto, acoes: Acoes) {
     var editar by rememberSaveable { mutableStateOf(false) }
     val lista = proximas(e, LocalDate.now())
     val p = lista.firstOrNull()
+    // Quem acabou de chegar responde tudo de uma vez. Algo vencido ou quase passa na frente.
+    val semData = semResposta(e)
+    val perguntar = semData.size >= 2 && avisos(e, LocalDate.now()).first == null
     // O registro feito num toque, enquanto dá para desfazer.
     var anotado by rememberSaveable { mutableStateOf<Long?>(null) }
     val c = LocalContext.current
@@ -77,8 +83,11 @@ fun Hoje(e: Estado, moto: Moto, acoes: Acoes) {
                 Topo(moto, true) { editar = true }
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     AvisoDeVersao()
-                    Resposta(p, moto, true) { acoes.abrir(Aberta.Km) }
-                    Trilho(lista.take(3))
+                    if (perguntar) Convite(semData.size, moto, true) { acoes.abrir(Aberta.Km) }
+                    else {
+                        Resposta(p, moto, true) { acoes.abrir(Aberta.Km) }
+                        Trilho(lista.take(3))
+                    }
                 }
             } else {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -94,8 +103,13 @@ fun Hoje(e: Estado, moto: Moto, acoes: Acoes) {
                     }
                 }
                 Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Resposta(p, moto, false) { acoes.abrir(Aberta.Km) }
-                    if (p != null) Pontos(lista.take(3))
+                    if (perguntar) {
+                        Convite(semData.size, moto, false) { acoes.abrir(Aberta.Km) }
+                        Pontos(lista.filter { p -> semData.any { it.id == p.item.id } }.take(3), vazios = true)
+                    } else {
+                        Resposta(p, moto, false) { acoes.abrir(Aberta.Km) }
+                        if (p != null) Pontos(lista.take(3))
+                    }
                 }
             }
             // O botão principal não sai do lugar.
@@ -109,7 +123,8 @@ fun Hoje(e: Estado, moto: Moto, acoes: Acoes) {
                         }
                     }
                 }
-                if (p != null) Botao(if (p.conferir) "Informar" else jaFiz(p.item.acao)) {
+                if (perguntar) Botao("Responder") { acoes.abrir(Aberta.UltimaVez(null)) }
+                else if (p != null) Botao(if (p.conferir) "Informar" else jaFiz(p.item.acao)) {
                     // Lubrificar não tem valor nem nota: um toque basta. Troca abre o formulário.
                     if (p.conferir || !p.item.acao.startsWith("Lubrificar")) acoes.abrir(Aberta.Manutencao(p.item.id))
                     else {
@@ -164,7 +179,7 @@ private fun Resposta(p: Proxima?, moto: Moto, apertado: Boolean, abrirKm: () -> 
     val quando = when {
         p.conferir -> "sem registro ainda"
         p.vencido -> "vencido"
-        p.data != null -> longa(p.data)
+        p.data != null -> if (p.porMemoria) "por volta de ${longa(p.data)}" else longa(p.data)
         else -> "a data aparece depois de uma semana de uso"
     }
     Texto(quando, 14, if (p.vencido) VERMELHO else cores.verde, centro = true)
@@ -177,25 +192,32 @@ private fun Resposta(p: Proxima?, moto: Moto, apertado: Boolean, abrirKm: () -> 
     val resto = when {
         p.conferir -> "quando foi a última vez?"
         p.faltaKm == null -> "pelo prazo"
-        p.faltaKm <= 0 -> "passou ${numero(abs(falta))} km"
-        else -> "faltam ${numero(falta)} km"
+        p.faltaKm <= 0 -> "passou ${cerca(p)}${numero(abs(falta))} km"
+        else -> "faltam ${cerca(p)}${numero(falta)} km"
     }
     Toque("$resto${if (apertado) "\n" else " · "}você está em ${numero(km)}", aoTocar = abrirKm)
 }
 
-/** As três próximas paradas, num fio. */
 @Composable
-private fun Pontos(lista: List<Proxima>) = Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 20.dp)) {
-    Box(Modifier.fillMaxWidth().padding(horizontal = 56.dp).padding(top = 6.dp).height(2.dp).background(LASER.copy(alpha = 0.45f)))
+private fun Convite(quantosSemData: Int, moto: Moto, apertado: Boolean, abrirKm: () -> Unit) {
+    Texto("para o app começar a contar", 14, cores.verde, centro = true)
+    Texto("Quando foi a\núltima vez?", 36, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), peso = FontWeight.SemiBold, centro = true, encolhe = true)
+    Toque("${quantos(quantosSemData, "cuidado", "cuidados")} sem data${if (apertado) "\n" else " · "}você está em ${numero(moto.km)}", aoTocar = abrirKm)
+}
+
+/** As três próximas paradas, num fio. [vazios]: ainda sem data, só os nomes. */
+@Composable
+private fun Pontos(lista: List<Proxima>, vazios: Boolean = false) = Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 20.dp)) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 56.dp).padding(top = 6.dp).height(2.dp).background(if (vazios) cores.borda else LASER.copy(alpha = 0.45f)))
     Row(Modifier.fillMaxWidth()) {
         lista.forEachIndexed { i, p ->
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.size(14.dp).background(if (i == 0) LASER else cores.fundo, CircleShape).border(3.dp, LASER, CircleShape))
+                Box(Modifier.size(14.dp).background(if (i == 0 && !vazios) LASER else cores.fundo, CircleShape).border(3.dp, if (vazios) cores.fraca else LASER, CircleShape))
                 Texto(
-                    p.item.nome.substringBefore(' '), 12, if (i == 0) cores.tinta else cores.fraca,
-                    Modifier.padding(top = 6.dp), if (i == 0) FontWeight.SemiBold else FontWeight.Normal,
+                    p.item.nome.substringBefore(' '), 12, if (i == 0 && !vazios) cores.tinta else cores.fraca,
+                    Modifier.padding(top = 6.dp), if (i == 0 && !vazios) FontWeight.SemiBold else FontWeight.Normal,
                 )
-                Texto(falta(p), 11, cores.fraca)
+                if (!vazios) Texto(falta(p), 11, cores.fraca)
             }
         }
     }

@@ -12,7 +12,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
-private const val FORMATO = 1
+private const val FORMATO = 2
 private const val DADOS = "dados.json"
 private const val FOTOS = "fotos/"
 /** Só nomes simples: um arquivo de fora não escolhe onde gravar no aparelho. */
@@ -38,13 +38,17 @@ fun paraJson(e: Estado, salvaEm: Long): String {
     val m = e.moto!!
     return JSONObject().apply {
         put("app", "garagem")
-        put("formato", FORMATO)
+        // Sem resposta de memória o arquivo é o de antes, e um app mais antigo ainda o abre.
+        put("formato", if (e.itens.any { it.perguntado }) FORMATO else 1)
         put("salvaEm", salvaEm)
         put("moto", JSONObject().apply {
             put("apelido", m.apelido); put("cilindrada", m.cilindrada.name); put("km", m.km); put("kmDia", m.kmDia)
             put("ano", m.ano); put("desde", m.desde); put("foto", m.foto)
         })
-        put("itens", lista(e.itens) { put("id", it.id); put("nome", it.nome); put("acao", it.acao); put("km", it.km); put("meses", it.meses) })
+        put("itens", lista(e.itens) { put("id", it.id); put("nome", it.nome); put("acao", it.acao); put("km", it.km); put("meses", it.meses)
+            if (it.perguntado) put("perguntado", true)
+            put("lembraKm", it.lembraKm); put("lembraDia", it.lembraDia)
+        })
         put("registros", lista(e.registros) {
             put("id", it.id); put("tipo", it.tipo.name); put("dia", it.dia); put("km", it.km); put("valor", it.valor); put("nome", it.nome)
             put("itemId", it.itemId); put("ml", it.ml); put("combustivel", it.combustivel?.name); put("cheio", it.cheio)
@@ -66,7 +70,7 @@ fun deJson(texto: String): Copia = try {
                 apelido = m.getString("apelido"), cilindrada = Cilindrada.valueOf(m.getString("cilindrada")), km = m.getInt("km"),
                 kmDia = m.getLong("kmDia"), ano = m.inteiro("ano"), desde = m.getLong("desde"), foto = m.foto(),
             ),
-            j.ler("itens") { Item(getLong("id"), getString("nome"), getString("acao"), inteiro("km"), inteiro("meses")) },
+            j.ler("itens") { Item(getLong("id"), getString("nome"), getString("acao"), inteiro("km"), inteiro("meses"), optBoolean("perguntado"), inteiro("lembraKm"), longo("lembraDia")) },
             j.ler("registros") {
                 Registro(
                     getLong("id"), Tipo.valueOf(getString("tipo")), getLong("dia"), inteiro("km"), getLong("valor"), getString("nome"), longo("itemId"),

@@ -72,7 +72,7 @@ fun Revisoes(e: Estado, acoes: Acoes) {
     }
     item?.let { id ->
         val alvo = if (id == 0L) Item(nome = "", acao = "", km = null) else e.itens.firstOrNull { it.id == id }
-        alvo?.let { EditarItem(it, acoes) { item = null } }
+        alvo?.let { EditarItem(it, acoes, deMemoria = it.perguntado && semServico(e).any { s -> s.id == it.id }) { item = null } }
     }
     documento?.let { id ->
         val alvo = if (id == 0L) Documento(nome = "", vence = hoje.plusYears(1).toEpochDay()) else e.documentos.firstOrNull { it.id == id }
@@ -82,7 +82,7 @@ fun Revisoes(e: Estado, acoes: Acoes) {
 }
 
 @Composable
-private fun EditarItem(item: Item, acoes: Acoes, fechar: () -> Unit) {
+private fun EditarItem(item: Item, acoes: Acoes, deMemoria: Boolean, fechar: () -> Unit) {
     var nome by rememberSaveable { mutableStateOf(item.nome) }
     var km by rememberSaveable { mutableStateOf(item.km?.toString().orEmpty()) }
     var meses by rememberSaveable { mutableStateOf(item.meses?.toString().orEmpty()) }
@@ -105,6 +105,7 @@ private fun EditarItem(item: Item, acoes: Acoes, fechar: () -> Unit) {
         acoes.gravar({ consultas().salvar(novo) }) { if (it) fechar() }
     }
     if (item.id != 0L) {
+        if (deMemoria) Toque("Corrigir a última vez", Modifier.align(Alignment.CenterHorizontally)) { fechar(); acoes.abrir(Aberta.UltimaVez(item.id)) }
         Toque("Registrar que fiz", Modifier.align(Alignment.CenterHorizontally), cores.verde) { fechar(); acoes.abrir(Aberta.Manutencao(item.id)) }
         Toque("Apagar item", Modifier.align(Alignment.CenterHorizontally), VERMELHO) { apagando = true }
     }

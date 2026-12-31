@@ -81,6 +81,39 @@ class RegrasTest {
         assertTrue(lista.last().conferir)
     }
 
+    @Test fun memoriaPreveSemVirarServico() {
+        // "Há uns 300 km": faltam 200 da corrente, e o que era "conferir" ganha conta.
+        val lembrada = lembrar(corrente, 300, null, moto.km)
+        val p = proxima(lembrada, moto, emptyList(), hoje)
+        assertEquals(200, p.faltaKm)
+        assertFalse(p.conferir)
+        assertTrue(p.porMemoria)
+        // O primeiro serviço de verdade passa por cima.
+        val real = proxima(lembrada, moto, listOf(servico(1, 0, moto.km)), hoje)
+        assertEquals(500, real.faltaKm)
+        assertFalse(real.porMemoria)
+    }
+
+    @Test fun naoLembroContinuaConferirMasNaoVoltaAPerguntar() {
+        val esquecida = lembrar(corrente, null, null, moto.km)
+        assertTrue(proxima(esquecida, moto, emptyList(), hoje).conferir)
+        val e = Estado(moto, listOf(esquecida, oleo), emptyList(), emptyList())
+        assertEquals(listOf(oleo), semResposta(e))
+        assertEquals(2, semServico(e).size)
+    }
+
+    @Test fun tempoLembradoVencePeloPrazo() {
+        // Óleo de 6 meses, trocado há "mais" de 6: já passou da hora, mesmo com km sobrando.
+        val p = proxima(lembrar(oleo, 100, diaDaFaixa(3, hoje), moto.km), moto, emptyList(), hoje)
+        assertTrue(p.vencido)
+        for (faixa in FAIXAS.indices) assertEquals(faixa, faixaDoDia(diaDaFaixa(faixa, hoje), hoje))
+    }
+
+    @Test fun semRitmoOKmCurtoVemAntesDoPrazoLongo() {
+        val e = Estado(moto, listOf(lembrar(oleo, 2000, diaDaFaixa(1, hoje), moto.km), lembrar(corrente, 300, null, moto.km)), emptyList(), emptyList())
+        assertEquals("Corrente", proximas(e, hoje).first().item.nome)
+    }
+
     @Test fun jaFizDuasVezesAnotaUma() {
         val r = listOf(servico(1, 0, 18420))
         assertTrue(jaAnotado(r, 1, dia(0), 18420))

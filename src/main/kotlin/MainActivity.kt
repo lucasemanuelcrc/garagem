@@ -68,6 +68,7 @@ sealed interface Aberta {
     data object Km : Aberta
     data object Ajustes : Aberta
     data object Ajuda : Aberta
+    data class UltimaVez(val itemId: Long?) : Aberta
     data class Apresentacao(val deAjustes: Boolean) : Aberta
 }
 
@@ -79,6 +80,7 @@ fun Aberta.codigo() = when (this) {
     Aberta.Km -> IR_KM
     Aberta.Ajustes -> "ajustes"
     Aberta.Ajuda -> "ajuda"
+    is Aberta.UltimaVez -> "ultima:${itemId ?: ""}"
     is Aberta.Apresentacao -> "apresentacao:${if (deAjustes) "ajustes" else ""}"
 }
 
@@ -89,6 +91,7 @@ fun telaDe(codigo: String?): Aberta? = when (codigo?.substringBefore(':')) {
     IR_KM -> Aberta.Km
     "ajustes" -> Aberta.Ajustes
     "ajuda" -> Aberta.Ajuda
+    "ultima" -> Aberta.UltimaVez(codigo.substringAfter(':').toLongOrNull())
     "apresentacao" -> Aberta.Apresentacao(codigo.endsWith("ajustes"))
     else -> null
 }
@@ -224,6 +227,7 @@ class MainActivity : ComponentActivity() {
                 Aberta.Gasto -> TelaGasto(acoes, fechar)
                 Aberta.Km -> TelaKm(moto, acoes, fechar)
                 Aberta.Ajustes -> TelaAjustes(e, acoes, fechar)
+                is Aberta.UltimaVez -> TelaUltimaVez(e, moto, tela.itemId, acoes, fechar)
                 Aberta.Ajuda -> {
                     val voltar = { aberta = Aberta.Ajustes }
                     BackHandler(onBack = voltar)

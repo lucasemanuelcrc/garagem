@@ -1,6 +1,8 @@
 package app.prumo.garagem
 
 import android.content.Context
+import androidx.room.AutoMigration
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Delete
@@ -44,6 +46,11 @@ data class Item(
     val acao: String,
     val km: Int?,
     val meses: Int? = null,
+    /** A pessoa já respondeu quando foi a última vez, mesmo que com "não lembro". */
+    @ColumnInfo(defaultValue = "0") val perguntado: Boolean = false,
+    /** O que ela lembrou: o km do painel e o dia, por alto. Só servem para a previsão, não são um serviço. */
+    val lembraKm: Int? = null,
+    val lembraDia: Long? = null,
 )
 
 /** Tudo o que aconteceu com a moto. */
@@ -91,7 +98,7 @@ interface Consultas {
     @Query("DELETE FROM Documento") fun apagarDocumentos()
 }
 
-@Database(entities = [Moto::class, Item::class, Registro::class, Documento::class], version = 1)
+@Database(entities = [Moto::class, Item::class, Registro::class, Documento::class], version = 2, autoMigrations = [AutoMigration(from = 1, to = 2)])
 abstract class Banco : RoomDatabase() {
     abstract fun consultas(): Consultas
 
